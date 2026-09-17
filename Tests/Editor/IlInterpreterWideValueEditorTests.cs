@@ -9,7 +9,7 @@ namespace Unity.Pipeline.Tests.Editor
     /// 64-bit (I8/R8) values through the interpreter UNDER THE EDITOR'S MONO RUNTIME — the
     /// dotnet suite proves semantics on CoreCLR, but the wide-slot frame code (unaligned
     /// 8-byte reads, Unsafe.WriteUnaligned) is exactly the kind of thing runtime differences
-    /// expose. Compiles with the same Roslyn service hot reload uses and binds the standard
+    /// expose. Compiles with the same Roslyn service code reload uses and binds the standard
     /// host surface.
     /// </summary>
     class IlInterpreterWideValueEditorTests

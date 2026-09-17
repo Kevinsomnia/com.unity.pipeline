@@ -5,17 +5,17 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
-using Microsoft.CodeAnalysis.Text;
+using UnityPipeline.Microsoft.CodeAnalysis;
+using UnityPipeline.Microsoft.CodeAnalysis.CSharp;
+using UnityPipeline.Microsoft.CodeAnalysis.Emit;
+using UnityPipeline.Microsoft.CodeAnalysis.Text;
 using Unity.Pipeline.Models;
 using UnityEngine;
 
 namespace Unity.Pipeline.Compilation
 {
     /// <summary>
-    /// Shared Roslyn compilation service for both code evaluation and hot reload systems.
+    /// Shared Roslyn compilation service for both code evaluation and code reload systems.
     /// Eliminates code duplication by providing common compilation infrastructure.
     /// Thread-safe and can be called from any thread.
     /// </summary>
@@ -61,7 +61,7 @@ namespace Unity.Pipeline.Compilation
                 // only (see the property doc): the interpreter executes the result by reflection,
                 // which reaches non-public members. Unity's Mono JIT-enforces accessibility on
                 // Assembly.Load'd IL and ignores IgnoresAccessChecksTo too (verified on Mono 6.13) —
-                // see HotReloadInPlaceTests.ReloadFileInPlace_PrivateFieldAccess_FailsValidationUpFront.
+                // see CodeReloadInPlaceTests.ReloadFileInPlace_PrivateFieldAccess_FailsValidationUpFront.
                 if (request.AllowNonPublicMemberAccess)
                     options = WithIgnoreAccessibility(options.WithMetadataImportOptions(MetadataImportOptions.All));
 
@@ -208,7 +208,7 @@ namespace Unity.Pipeline.Compilation
                 try
                 {
                     var binderFlags = typeof(CSharpCompilationOptions).Assembly
-                        .GetType("Microsoft.CodeAnalysis.CSharp.BinderFlags");
+                        .GetType(typeof(CSharpCompilationOptions).Namespace + ".BinderFlags");
                     if (binderFlags != null)
                     {
                         s_IgnoreAccessibilityFlag = Enum.Parse(binderFlags, "IgnoreAccessibility");
@@ -218,7 +218,7 @@ namespace Unity.Pipeline.Compilation
                 }
                 catch (Exception ex)
                 {
-                    Debug.LogWarning($"Pipeline: could not resolve IgnoreAccessibility binder flag; hot-reload " +
+                    Debug.LogWarning($"Pipeline: could not resolve IgnoreAccessibility binder flag; code-reload " +
                         $"overrides touching non-public members may fail to compile. {ex.Message}");
                 }
             }
@@ -269,7 +269,7 @@ namespace Unity.Pipeline.Compilation
                     "Unity.Pipeline"
                 };
 
-                // Add any additional prefixes (e.g., for hot reload: "Microsoft.CodeAnalysis")
+                // Add any additional prefixes (e.g., for code reload: "UnityPipeline.Microsoft.CodeAnalysis")
                 if (additionalPrefixes != null)
                 {
                     allowedPrefixes.AddRange(additionalPrefixes);
@@ -309,14 +309,29 @@ namespace Unity.Pipeline.Compilation
                 var line = Math.Max(0, location.StartLinePosition.Line - lineOffset);
                 var column = location.StartLinePosition.Character;
 
-                result.Add(new DiagnosticInfo
+                var info = new DiagnosticInfo
                 {
                     Severity = diagnostic.Severity.ToString().ToLower(),
                     Message = diagnostic.GetMessage(),
                     Line = line,
                     Column = column,
                     Id = diagnostic.Id
-                });
+                };
+
+                // #line directives (code reload maps rewritten bodies back to the user's file) give
+                // the user a location they can open; the raw line text shows what was compiled.
+                var mapped = diagnostic.Location.GetMappedLineSpan();
+                if (mapped.HasMappedPath)
+                {
+                    info.File = mapped.Path;
+                    info.FileLine = mapped.StartLinePosition.Line + 1;
+                }
+                var text = diagnostic.Location.SourceTree?.GetText();
+                var rawLine = location.StartLinePosition.Line;
+                if (text != null && rawLine >= 0 && rawLine < text.Lines.Count)
+                    info.Source = text.Lines[rawLine].ToString().Trim();
+
+                result.Add(info);
             }
 
             return result;
@@ -376,7 +391,7 @@ namespace Unity.Pipeline.Compilation
         // that care (the editor-side push path) pass explicit symbols.
         //
         // Kept outside the desktop-dev #if region: the parse sites that consume this
-        // (OverrideFileValidator, InPlaceReloadProcessor, SourceCodeTransformer) also compile on
+        // (InPlaceReloadProcessor, SourceCodeTransformer) also compile on
         // release standalone, where the region above is compiled out.
         static string[] s_LastProjectDefines = Array.Empty<string>();
 
@@ -422,7 +437,7 @@ namespace Unity.Pipeline.Compilation
 
         /// <summary>
         /// Additional assembly prefixes to include in metadata references.
-        /// Useful for hot reload scenarios that need "Microsoft.CodeAnalysis" etc.
+        /// Useful for code reload scenarios that need "UnityPipeline.Microsoft.CodeAnalysis" etc.
         /// </summary>
         public string[] AdditionalAssemblyPrefixes { get; set; }
 

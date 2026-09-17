@@ -135,4 +135,4 @@ lost in the frame the Editor quits or reloads its domain.
 
 - [Creating commands](creating-commands.md) — where a command's name and tags come from.
 - [Connectivity](connectivity.md) — the port and CORS settings the session event reports.
-- [Hot reload](hot-reload.md) — the watcher whose state the session event reports.
+- [Code reload](code-reload.md) — the watcher whose state the session event reports.

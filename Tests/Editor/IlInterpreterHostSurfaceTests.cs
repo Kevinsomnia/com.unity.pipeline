@@ -6,7 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using Unity.Pipeline.Compilation;
 using Unity.Pipeline.Editor.BuildProcessors;
-using Unity.Pipeline.HotReload;
+using Unity.Pipeline.CodeReload;
 using IlInterpreter.Interpreter;
 
 namespace Unity.Pipeline.Tests.Editor
@@ -71,12 +71,12 @@ namespace Unity.Pipeline.Tests.Editor
                     $"'{bindable}' must remain resolvable by demand-time auto-bind.");
         }
 
-        // The hot-reload sink builds CreateStandard() then overlays AllowType(targetType). The parity
+        // The code-reload sink builds CreateStandard() then overlays AllowType(targetType). The parity
         // claim is "identical modulo the target type": the overlay only adds, never removes.
         class DummyReloadTarget { public int Value; public void Tick() { } }
 
         [Test]
-        public void HotReloadOverlay_OnlyAdds_TargetType()
+        public void CodeReloadOverlay_OnlyAdds_TargetType()
         {
             var baseNames = RegisteredLinkNames(IlInterpreterHostBindings.CreateStandard());
             var overlay = RegisteredLinkNames(
@@ -87,14 +87,14 @@ namespace Unity.Pipeline.Tests.Editor
         }
 
         // The drift guarantee: link.xml preserves the full CreateStandard() surface (no host type dropped),
-        // plus reloadable [HotReload] target components (so their private fields survive IL2CPP stripping).
+        // plus reloadable [CodeReload] target components (so their private fields survive IL2CPP stripping).
         // Every emitted entry must be one or the other — nothing else leaks in.
         [Test]
         public void LinkXml_Preserves_HostSurface_And_Only_ReloadTargets_Beyond()
         {
             var hostSurface = RegisteredLinkNames(IlInterpreterHostBindings.CreateStandard());
 
-            var xml = HotReloadLinkXmlGenerator.GenerateLinkXml();
+            var xml = CodeReloadLinkXmlGenerator.GenerateLinkXml();
             var emitted = Regex.Matches(xml, "<type fullname=\"([^\"]+)\"")
                 .Select(m => m.Groups[1].Value)
                 .ToHashSet(StringComparer.Ordinal);
@@ -104,12 +104,12 @@ namespace Unity.Pipeline.Tests.Editor
 
             foreach (var name in emitted.Except(hostSurface))
                 Assert.IsTrue(IsReloadableTargetByLinkName(name),
-                    $"link.xml preserved a type that is neither a host-surface type nor a [HotReload] target: {name}");
+                    $"link.xml preserved a type that is neither a host-surface type nor a [CodeReload] target: {name}");
         }
 
         // Resolve a link.xml fullname ('/' = nested separator) to a loaded Type and check whether it carries
-        // a class-level [HotReload] or any [HotReload]/[HotReloadWithOverrides] method — the same predicate
-        // HotReloadLinkXmlGenerator uses to decide what reload targets to preserve.
+        // a class-level [CodeReload] or any [CodeReload] method — the same predicate
+        // CodeReloadLinkXmlGenerator uses to decide what reload targets to preserve.
         static bool IsReloadableTargetByLinkName(string linkName)
         {
             var full = linkName.Replace('/', '+');
@@ -120,14 +120,13 @@ namespace Unity.Pipeline.Tests.Editor
                 catch { continue; }
                 if (t == null) continue;
 
-                if (t.IsDefined(typeof(HotReloadAttribute), inherit: false))
+                if (t.IsDefined(typeof(CodeReloadAttribute), inherit: false))
                     return true;
                 const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Public
                     | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
                     | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
                 foreach (var m in t.GetMethods(f))
-                    if (m.IsDefined(typeof(HotReloadAttribute), inherit: false) ||
-                        m.IsDefined(typeof(HotReloadWithOverridesAttribute), inherit: false))
+                    if (m.IsDefined(typeof(CodeReloadAttribute), inherit: false))
                         return true;
                 return false;
             }

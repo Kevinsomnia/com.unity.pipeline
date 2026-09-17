@@ -6,6 +6,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+// The package bundles System.Runtime.CompilerServices.Unsafe renamed with a "UnityPipeline." prefix (Runtime/Plugins/CodeAnalysis);
+// the dotnet test projects reference the same DLLs (IlInterpreter/BundledRoslyn.props).
+using Unsafe = UnityPipeline.System.Runtime.CompilerServices.Unsafe;
 
 namespace IlInterpreter.Interpreter
 {
@@ -179,6 +182,8 @@ internal sealed unsafe class HostBinding
         // Both delegates are always set at registration; `= null!` marks that invariant.
         public Func<object?, object?>   Get = null!;
         public Action<object?, object?> Set = null!;
+        // "Type.field", for runtime error messages (null-target reads/writes).
+        public string? Name;
         // When the declaring type is a flat-layout struct (registered via AllowTypeStruct),
         // these record the field's byte offset and primitive SType (I4/R4/O) so the IR lowerer
         // can emit direct ldfld_vt_* / stfld_vt_* ops bypassing the boxed Get/Set delegates.
@@ -374,7 +379,7 @@ internal sealed unsafe class HostBinding
             set = (obj, val) => fi.SetValue(obj, val);
         }
         return new FieldEntry
-        { Get = get, Set = set, FieldSt = st, FieldTypeName = ft.Name };
+        { Get = get, Set = set, FieldSt = st, FieldTypeName = ft.Name, Name = $"{fi.DeclaringType?.Name}.{fi.Name}" };
     }
 
     // Register a minimal set of BCL methods that Roslyn emits calls to.
@@ -1113,7 +1118,7 @@ internal sealed unsafe class HostBinding
 
     /// <summary>
     /// Register the NON-PUBLIC members (fields, properties, methods — instance AND static) of
-    /// <paramref name="type"/> and its user-defined base types, so an interpreter-run [HotReload] body —
+    /// <paramref name="type"/> and its user-defined base types, so an interpreter-run [CodeReload] body —
     /// compiled with access checks disabled (BinderFlags.IgnoreAccessibility) — can read/write private
     /// state (including private statics like the `s_Instance = this;` singleton pattern) and call private
     /// helpers on its target type. Public members are already covered by <see cref="AllowType(Type)"/>.

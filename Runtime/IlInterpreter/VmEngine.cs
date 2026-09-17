@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+// Use the Unsafe bundled with the package (renamed with a "UnityPipeline." prefix), not the BCL or editor copy.
+using Unsafe = UnityPipeline.System.Runtime.CompilerServices.Unsafe;
 
 #if !NET5_0_OR_GREATER
 // SkipLocalsInit polyfill for the Unity (Mono/netstandard) build — the compiler keys on the
@@ -983,7 +985,13 @@ sealed partial class ScriptInterpreter
                             int dst=(int)irP[ip+1]; int o=(int)irP[ip+2]; int tokIdx=(int)irP[ip+3];
                             int tok=lm.Tokens[tokIdx]; var obj=refStack[bp+o];
                             object? val;
-                            if (asm.HostFields.TryGetValue(tok, out var hf)) val=hf.Get(obj);
+                            if (asm.HostFields.TryGetValue(tok, out var hf))
+                            {
+                                // Instance field on a null target: reflection would say "Non-static
+                                // field requires a target" with no script location. Say what and where.
+                                if (obj == null) { int il=(uint)(ip-lm.IrStart)<(uint)lm.IrToIlOffset.Length?lm.IrToIlOffset[ip-lm.IrStart]:0; throw new ScriptRuntimeException($"NullReferenceException: reading field {hf.Name ?? "?"} on a null object{At(method, il)}"); }
+                                val=hf.Get(obj);
+                            }
                             else { int il=(uint)(ip-lm.IrStart)<(uint)lm.IrToIlOffset.Length?lm.IrToIlOffset[ip-lm.IrStart]:0; throw new ScriptRuntimeException($"Unknown field token 0x{tok:X8}{At(method, il)}"); }
                             if (irop==Op.ldfld_i4) *(int*)(numF+dst*4)=CoerceBoxedI4(val);
                             else if (irop==Op.ldfld_r4) *(float*)(numF+dst*4)=CoerceBoxedR4(val);
@@ -995,7 +1003,11 @@ sealed partial class ScriptInterpreter
                             int o=(int)irP[ip+1]; int tokIdx=(int)irP[ip+2]; int s=(int)irP[ip+3];
                             int tok=lm.Tokens[tokIdx]; var obj=refStack[bp+o];
                             object? val=RdObj(numF,refStack,slotT,s,bp);
-                            if (asm.HostFields.TryGetValue(tok, out var hf)) hf.Set(obj, val);
+                            if (asm.HostFields.TryGetValue(tok, out var hf))
+                            {
+                                if (obj == null) { int il=(uint)(ip-lm.IrStart)<(uint)lm.IrToIlOffset.Length?lm.IrToIlOffset[ip-lm.IrStart]:0; throw new ScriptRuntimeException($"NullReferenceException: writing field {hf.Name ?? "?"} on a null object{At(method, il)}"); }
+                                hf.Set(obj, val);
+                            }
                             else { int il=(uint)(ip-lm.IrStart)<(uint)lm.IrToIlOffset.Length?lm.IrToIlOffset[ip-lm.IrStart]:0; throw new ScriptRuntimeException($"Unknown field token 0x{tok:X8}{At(method, il)}"); }
                             ip+=4; break;
                         }
@@ -1492,8 +1504,13 @@ sealed partial class ScriptInterpreter
                             int dst=(int)irP[ip+1]; int tokIdx=(int)irP[ip+2];
                             if (refStack[bp+dst]==null)
                             {
-                                asm.TypeDefToType.TryGetValue(lm.Tokens[tokIdx], out var d2);
-                                refStack[bp+dst]=ScriptObject.Create(d2!);
+                                int etok=lm.Tokens[tokIdx];
+                                if (asm.TypeDefToType.TryGetValue(etok, out var d2))
+                                    refStack[bp+dst]=ScriptObject.Create(d2);
+                                else
+                                    // Boxed host struct local with no initobj (definite assignment by
+                                    // field stores): the type token's synthetic 0-arg ctor makes the box.
+                                    refStack[bp+dst]=asm.HostCtors[etok].Binding.Invoke(null, Array.Empty<object?>());
                             }
                             ip+=3; break;
                         }

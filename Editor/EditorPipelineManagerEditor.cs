@@ -32,7 +32,7 @@ namespace Unity.Pipeline.Editor
         private void ThrottledStatusRepaint()
         {
             var mgr = target as EditorPipelineManager;
-            if (mgr == null || !(mgr.IsServerRunning || EditorHotReloadWatcher.IsWatching))
+            if (mgr == null || !(mgr.IsServerRunning || EditorCodeReloadWatcher.IsWatching))
                 return;
 
             double now = EditorApplication.timeSinceStartup;
@@ -93,29 +93,29 @@ namespace Unity.Pipeline.Editor
                     mgr.RestartServer();
             }
 
-            DrawHotReloadWatchSection();
+            DrawCodeReloadWatchSection();
             // Live status is kept current by ThrottledStatusRepaint — never Repaint() from here.
         }
 
         /// <summary>
-        /// Watch the project's Assets folder and re-apply affected [HotReload] methods on every save,
-        /// driving <see cref="EditorHotReloadWatcher"/>. Neither scope, target, nor backend is a
+        /// Watch the project's Assets folder and re-apply affected [CodeReload] methods on every save,
+        /// driving <see cref="EditorCodeReloadWatcher"/>. Neither scope, target, nor backend is a
         /// choice: the whole Assets tree is watched, each save goes to the connected player(s) if any,
         /// else applies in-editor, and both paths run on the interpreter; a read-only row shows the
         /// current target resolution. Config is locked while a watch is active.
         /// </summary>
-        private void DrawHotReloadWatchSection()
+        private void DrawCodeReloadWatchSection()
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Hot Reload Interpreter Watch", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Code Reload Interpreter Watch", EditorStyles.boldLabel);
 
-            bool watching = EditorHotReloadWatcher.IsWatching;
+            bool watching = EditorCodeReloadWatcher.IsWatching;
 
             serializedObject.Update();
 
             // Not a picker: each save is pushed to the connected player(s) if any, else applied
             // in-editor — resolved per save, so plugging in a device mid-watch reroutes the next save.
-            int connected = EditorHotReloadWatcher.ConnectedPlayerCount;
+            int connected = EditorCodeReloadWatcher.ConnectedPlayerCount;
             using (new EditorGUI.DisabledScope(true))
                 EditorGUILayout.LabelField(
                     new GUIContent("Target", "Resolved automatically at each file change: development player(s) if connected, otherwise the reload applies in this editor process. Both run on the interpreter."),
@@ -126,9 +126,9 @@ namespace Unity.Pipeline.Editor
             // Outside the watching-locked scope: read at each player-connect event, so toggling it
             // takes effect for the next connection even while a watch is active.
             EditorGUILayout.PropertyField(
-                serializedObject.FindProperty("m_HotReloadRepushOnConnect"),
+                serializedObject.FindProperty("m_CodeReloadRepushOnConnect"),
                 new GUIContent("Re-push On Connect",
-                    "Re-push the watched hot-reload state to any player that connects while the watch " +
+                    "Re-push the watched code-reload state to any player that connects while the watch " +
                     "is active. A restarted player boots the original build without previously pushed " +
                     "overrides; this catches it up immediately instead of waiting for the next save."));
 
@@ -141,19 +141,19 @@ namespace Unity.Pipeline.Editor
                     // The UI always watches the whole Assets tree; StartWatch itself accepts any
                     // file or folder for CLI/API callers.
                     if (GUILayout.Button("Start Watching"))
-                        EditorHotReloadWatcher.StartWatch(Path.GetFullPath(Application.dataPath),
+                        EditorCodeReloadWatcher.StartWatch(Path.GetFullPath(Application.dataPath),
                             isFolder: true);
                 }
                 using (new EditorGUI.DisabledScope(!watching))
                 {
                     if (GUILayout.Button("Stop Watching"))
-                        EditorHotReloadWatcher.StopWatch();
+                        EditorCodeReloadWatcher.StopWatch();
                 }
             }
 
             if (watching)
                 EditorGUILayout.HelpBox(
-                    "Asset auto-refresh is disabled while watching, so saved scripts hot-reload instead of " +
+                    "Asset auto-refresh is disabled while watching, so saved scripts code-reload instead of " +
                     "triggering a domain reload. New or changed assets won't import until you refresh manually " +
                     "(Cmd/Ctrl+R); Stop Watching restores your auto-refresh setting.",
                     MessageType.Warning);
@@ -162,10 +162,10 @@ namespace Unity.Pipeline.Editor
             {
                 // Read WatchPath once: it goes null the instant the watch stops (domain reload / StopWatch),
                 // which can race the `watching` captured at the top of this method — guard against null here.
-                var watchPath = EditorHotReloadWatcher.WatchPath;
+                var watchPath = EditorCodeReloadWatcher.WatchPath;
                 // The live Target row above shows where saves currently go; this line covers what is watched.
                 string status = watching && !string.IsNullOrEmpty(watchPath)
-                    ? $"{(EditorHotReloadWatcher.IsFolder ? "folder" : "file")} · {Path.GetFileName(watchPath.TrimEnd('/', '\\'))}"
+                    ? $"{(EditorCodeReloadWatcher.IsFolder ? "folder" : "file")} · {Path.GetFileName(watchPath.TrimEnd('/', '\\'))}"
                     : "idle";
                 EditorGUILayout.LabelField("Watching", status);
 
@@ -174,10 +174,10 @@ namespace Unity.Pipeline.Editor
                     // Liveness: saves applying while the event count stays flat means the OS file
                     // watcher is dead and the reconcile poll is carrying the watch.
                     EditorGUILayout.LabelField("Watcher Events",
-                        $"{EditorHotReloadWatcher.FsEventCount}{Ago(EditorHotReloadWatcher.LastFsEventUtc)}");
+                        $"{EditorCodeReloadWatcher.FsEventCount}{Ago(EditorCodeReloadWatcher.LastFsEventUtc)}");
                     EditorGUILayout.LabelField("Last Apply",
-                        EditorHotReloadWatcher.LastApplyFile is string f
-                            ? $"{f}{Ago(EditorHotReloadWatcher.LastApplyUtc)}"
+                        EditorCodeReloadWatcher.LastApplyFile is string f
+                            ? $"{f}{Ago(EditorCodeReloadWatcher.LastApplyUtc)}"
                             : "none yet");
                 }
             }

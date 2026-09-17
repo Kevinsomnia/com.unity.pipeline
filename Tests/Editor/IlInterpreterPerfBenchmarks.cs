@@ -14,7 +14,7 @@ namespace Unity.Pipeline.Tests.Editor
     /// <summary>
     /// Reusable interpreter performance benchmarks: each workload compiles ONE source through
     /// <see cref="RoslynCompilationService"/> and runs it twice — through the interpreter (the same
-    /// binding hot reload uses) and as the Mono-compiled assembly — so every row is an
+    /// binding code reload uses) and as the Mono-compiled assembly — so every row is an
     /// interpreted-vs-compiled ratio plus allocated bytes per iteration (the boxing signal).
     ///
     /// Run on demand: <c>run_tests --mode editor --filter IlInterpreterPerfBenchmarks</c>.

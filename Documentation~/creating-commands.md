@@ -30,7 +30,7 @@ public static <ReturnType> Handler(...);
 
 Every discovered command also carries the **package** it originates from (derived from the declaring assembly, e.g. `Unity.Pipeline.Editor`). Tags and package appear in both the compact and full `/api/commands` listings — `detail=full` (the default) includes the parameters and generated JSON schema, while `detail=compact` returns just the lightweight index (`name`, `description`, `tags`, `package`). Tags also drive the endpoint's `tag` filter and its `group_by=tag` tree (see [Connectivity](connectivity.md)).
 
-The method **must be `static`**, but its accessibility does not matter: `public`, `internal`, and `private` static methods can all be registered. `CommandRegistry` invokes handlers through reflection, so a `private` handler runs exactly like a `public` one. Only a non-static (instance) method fails to register — `CommandRegistry` skips it and logs a warning.
+The method **must be `static`**, but its accessibility does not matter: `public`, `internal`, and `private` static methods can all be registered. `CommandRegistry` invokes handlers through reflection, so a `private` handler runs exactly like a `public` one. Only a non-static (instance) method fails to register — `CommandRegistry` skips it and logs a warning. To expose an instance method as a command, register it dynamically instead (see [Registering a command dynamically](#registering-a-command-dynamically)).
 
 ### Tag taxonomy
 
@@ -54,10 +54,11 @@ Every shipped command carries at least one tag (enforced by `CommandRegistration
 | `prefabs` | Prefab workflows | — |
 | `runtime` | Player-only application control | `application`, `input` |
 | `scenes` | Scene lifecycle and hierarchy | — |
-| `scripts` | C# source workflows | `compile`, `eval`, `hotreload` |
+| `scripts` | C# source workflows | `compile`, `eval`, `codereload` |
 | `settings` | Project settings | `audio`, `graphics`, `input`, `physics`, `player`, `quality`, `tags_layers`, `time` |
 | `tests` | Test runner | — |
 | `ui` | UI element workflows | — |
+| `wait` | Server-side condition waiting | — |
 
 A command may carry multiple tags when it genuinely belongs to two families (e.g. `add_scene_to_build` is tagged `scenes` and `build/settings`).
 
@@ -268,6 +269,57 @@ Commands are discovered by `CommandRegistry`, which scans for `[CliCommand]`-tag
 - In a **Player**, the registry falls back to reflection over loaded assemblies.
 
 Results are cached until the next domain reload. **A newly added command becomes available after the next recompile** — no registration call is needed; just declare it and recompile.
+
+## Registering a command dynamically
+
+`[CliCommand]` covers commands you know about at compile time. When the set of commands depends on runtime state — a tool that exposes one command per loaded document, a plugin host, a test that needs a throwaway command — register them directly instead:
+
+```csharp
+CommandRegistry.RegisterCommand(
+    "my_dynamic_command",
+    "What this command does",
+    new Func<string, int, object>(MyHandler),
+    mainThreadRequired: true,
+    runtimeOnly: false,
+    tags: new[] { "mytool" });
+```
+
+The result is an ordinary command: it appears in `/api/commands`, carries the same metadata, and executes through `/api/exec` exactly like an attribute-declared one.
+
+**Parameters still come from `[CliArg]`.** The registry reads the handler's own parameters, so a handler method annotates them exactly as an attribute-declared command does:
+
+```csharp
+private static object MyHandler(
+    [CliArg("text", "Some input", Required = true)] string text,
+    [CliArg("count", "How many times")] int count = 1)
+{
+    return new { echoed = text, count };
+}
+```
+
+A lambda cannot carry `[CliArg]` on its parameters, so registering one yields default metadata (the C# parameter name, required only when there is no default value). Register a named method when you want full metadata.
+
+**Instance methods are allowed.** Unlike the attribute path, the handler is a delegate, so it may be bound to an instance — the command then runs against that instance:
+
+```csharp
+var session = new MySession(documentId);
+CommandRegistry.RegisterCommand("read_document", "Read the open document",
+    new Func<string>(session.Read), tags: new[] { "mytool" });
+```
+
+**Removing a command:**
+
+```csharp
+bool removed = CommandRegistry.UnregisterCommand("my_dynamic_command");
+```
+
+`UnregisterCommand` returns `false` when nothing was registered under that name. Attribute-declared commands are part of the code and are never removable, so passing one of their names also returns `false`.
+
+**Lifetime and collisions.** Registrations live until they are unregistered or the domain reloads — statics reset on reload, so re-register from wherever your code initializes (e.g. `[InitializeOnLoadMethod]`).
+
+A registration made **while in Play Mode** is also dropped when Play Mode exits, so a script registering from `Awake` or `OnEnable` starts each Play session with a clean registry. This matters when Enter Play Mode has domain reload disabled: without it, the second entry would throw (the name would still be taken by the first entry) and a surviving registration would hold a delegate bound to the previous session's destroyed object. A registration made in **Edit Mode** survives a Play session — an `[InitializeOnLoadMethod]` runs once per domain, so nothing would restore it.
+
+All registrations survive a discovery-mechanism swap. Registering a name that is already taken, by an attribute-declared command or an earlier dynamic one, throws `InvalidOperationException` rather than shadowing it; unregister first if you mean to replace it.
 
 ## Minimal custom command template
 

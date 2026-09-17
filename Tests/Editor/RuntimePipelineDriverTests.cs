@@ -110,9 +110,9 @@ namespace Unity.Pipeline.Tests.Editor
         }
 
         [Test]
-        public void ServerStart_AlreadyOverriddenByHotReloadPush_DoesNotClobberSavedValue()
+        public void ServerStart_AlreadyOverriddenByCodeReloadPush_DoesNotClobberSavedValue()
         {
-            // Simulates a hot-reload push arriving over PlayerConnection (which needs no HTTP
+            // Simulates a code-reload push arriving over PlayerConnection (which needs no HTTP
             // server) before StartServer ever ran, so DrainPendingReloads already forced
             // runInBackground on and saved the real original value.
             Application.runInBackground = false;
@@ -127,7 +127,7 @@ namespace Unity.Pipeline.Tests.Editor
             m_Driver.StopServer();
 
             Assert.IsFalse(Application.runInBackground,
-                "StopServer must restore the value saved before the hot-reload push overrode it, " +
+                "StopServer must restore the value saved before the code-reload push overrode it, " +
                 "not the already-overridden 'true' StartServer would otherwise re-save on top of it");
         }
 
@@ -229,7 +229,7 @@ namespace Unity.Pipeline.Tests.Editor
 
         /// <summary>
         /// Force the driver's runInBackground save/restore bookkeeping into a given state, to set up
-        /// scenarios (like a hot-reload push racing StartServer) that would otherwise require decoding
+        /// scenarios (like a code-reload push racing StartServer) that would otherwise require decoding
         /// a real PlayerConnection payload to reach through DrainPendingReloads.
         /// </summary>
         private static void SetRunInBackgroundOverrideState(RuntimePipelineDriver driver, bool previousValue, bool overridden)

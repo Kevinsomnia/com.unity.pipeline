@@ -25,7 +25,7 @@ namespace Unity.Pipeline.Tests.Runtime
         {
             // CreateStandard registers AllowTypeStruct<Vector3>() — the boxed-struct fast path that
             // is the primary IL2CPP hazard this test guards. It's the same builder the eval and
-            // hot-reload sinks run in the real player.
+            // code-reload sinks run in the real player.
             var binding = IlInterpreterHostBindings.CreateStandard();
 
             var interp = new IlInterpreter.Interpreter.ScriptInterpreter(binding);

@@ -271,7 +271,7 @@ namespace Unity.Pipeline.Editor
             PipelineAnalytics.RecordCommandExecuted(info);
         }
 
-        // Runtime-only commands (eval, reload_file_override, …) are part of the Player surface; don't
+        // Runtime-only commands (eval, codereload_status, …) are part of the Player surface; don't
         // advertise them when a client is connected to the Editor.
         /// <summary>False: Editor clients don't see runtime-only commands (they belong to the Player surface).</summary>
         protected override bool IncludeRuntimeOnlyCommands => false;

@@ -35,10 +35,10 @@ namespace Unity.Pipeline.Tests.Editor
             DeleteIfExists(TransientConfigAssetPath);
             DeleteIfExists(BuildInfoAssetPath);
 
-            // Force a Development Build context so OnPreprocessBuild never enters the interactive
-            // security dialog (EditorUtility.DisplayDialogComplex): popping it for real here would
-            // block the live Editor waiting for a click nobody can give. That dialog and the
-            // release-build warning are verified manually instead.
+            // Force a Development Build context: OnPreprocessBuild bails out before baking
+            // anything for a non-development build, so without this every asset-generation
+            // assertion below would trivially pass for the wrong reason. The non-development path
+            // has its own test.
             m_PreviousDevelopment = EditorUserBuildSettings.development;
             EditorUserBuildSettings.development = true;
         }
@@ -227,10 +227,28 @@ namespace Unity.Pipeline.Tests.Editor
                 "OnPostprocessBuild must remove the transient config asset");
         }
 
-        // The enableInBuilds-without-Development-Build security warning/dialog
-        // (PipelineRuntimeBuildProcessor's !EditorUserBuildSettings.development branch) is
-        // deliberately not covered here: exercising it for real would pop a modal dialog and block
-        // the live Editor. Verified manually instead.
+        // enableInBuilds is on, but a release build that does not opt in carries no Pipeline code at
+        // all — the runtime assemblies and the bundled Roslyn DLLs are constrained to
+        // "UNITY_EDITOR || DEVELOPMENT_BUILD || ENABLE_RUNTIME_PIPELINE" — so nothing in the player
+        // could read the transient assets and they must not be baked. seedStaleAssets covers the
+        // interrupted-build leftover. (The opt-in branch reads PlayerSettings' define symbols, which
+        // this fixture does not mutate; it is covered by a player build instead.)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Preprocess_EnabledButNotDevelopmentBuild_LeavesNoTransientAssets(bool seedStaleAssets)
+        {
+            CreateConfig(enableInBuilds: true);
+            if (seedStaleAssets)
+                SeedStaleTransientAssets(enableInBuilds: true);
+            EditorUserBuildSettings.development = false;
+
+            Assert.DoesNotThrow(() => m_BuildProcessor.OnPreprocessBuild(CreateMockBuildReport()));
+
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<Object>(BuildInfoAssetPath),
+                "A non-development build must not get a build-info asset.");
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<Object>(TransientConfigAssetPath),
+                "A non-development build must not get a transient config asset.");
+        }
     }
 
     /// <summary>
@@ -262,8 +280,8 @@ namespace Unity.Pipeline.Tests.Editor
 
             // BuildOptions.Development on this test's BuildPipeline.BuildPlayer call does not
             // reliably flip the global EditorUserBuildSettings.development before OnPreprocessBuild
-            // runs, so force it directly — otherwise the security dialog
-            // (EditorUtility.DisplayDialogComplex) pops for real and blocks the live Editor.
+            // runs, so force it directly — otherwise the processor treats this as a release build
+            // and bails out before baking the assets these tests inspect.
             m_PreviousDevelopment = EditorUserBuildSettings.development;
             EditorUserBuildSettings.development = true;
         }

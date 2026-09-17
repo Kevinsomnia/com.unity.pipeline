@@ -46,8 +46,9 @@ namespace Unity.Pipeline.Editor
                  "either way, and a sandboxed one still needs the bearer token. Applies on next start.")]
         [SerializeField] private bool m_AllowBrowserClients = false;
 
-        // Hot Reload Watch config, drawn by a dedicated inspector section (not DrawDefaultInspector).
-        [HideInInspector, SerializeField] private bool m_HotReloadRepushOnConnect = true;
+        // Code Reload Watch config, drawn by a dedicated inspector section (not DrawDefaultInspector).
+        [HideInInspector, SerializeField, UnityEngine.Serialization.FormerlySerializedAs("m_HotReloadRepushOnConnect")]
+        private bool m_CodeReloadRepushOnConnect = true;
 
         /// <summary>HTTP port for the editor server. 0 = auto-assign. Applies on next start.</summary>
         public int Port => m_Port;
@@ -63,9 +64,9 @@ namespace Unity.Pipeline.Editor
         public bool StoreEvalSource => m_StoreEvalSource;
         public bool AllowBrowserClients => m_AllowBrowserClients;
 
-        /// <summary>Player-target watches: re-push the watched hot-reload state to any player that
+        /// <summary>Player-target watches: re-push the watched code-reload state to any player that
         /// connects mid-watch, so a restarted player catches up without waiting for the next save.</summary>
-        internal bool HotReloadRepushOnConnect => m_HotReloadRepushOnConnect;
+        internal bool CodeReloadRepushOnConnect => m_CodeReloadRepushOnConnect;
 
         /// <summary>Whether the live server (owned by PipelineServerStartup) is actually running.</summary>
         public bool IsServerRunning => PipelineServerStartup.Server != null && PipelineServerStartup.Server.IsRunning;

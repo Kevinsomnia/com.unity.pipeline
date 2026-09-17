@@ -15,7 +15,7 @@ namespace Unity.Pipeline.Tests.Editor
     class IlInterpreterHostInteropTests
     {
         // Compile a statement body and run it through the interpreter directly, against the shared
-        // host binding (IlInterpreterHostBindings.CreateStandard) — the same surface hot reload uses. No
+        // host binding (IlInterpreterHostBindings.CreateStandard) — the same surface code reload uses. No
         // eval command, no Assembly.Load, so the interop coverage holds under IL2CPP.
         static object RunViaInterpreter(string body)
         {
@@ -61,7 +61,7 @@ public static class Probe {{ public static object Run() {{ {body} }} }}";
         // Regression for the gameplay pattern `a.GetType() == b.GetType()`: `==` on System.Type
         // operands compiles to Type.op_Equality, a BCL MemberRef the auto-bind policy skips — it
         // must be registered explicitly in AllowBcl (was: "Host method 'Type.op_Equality' is not
-        // registered in the binding" from hot-reloaded CharacterInputController.UseConsumable).
+        // registered in the binding" from reloaded CharacterInputController.UseConsumable).
         [Test]
         public void TypeEquality_GetTypeComparison_BindsThroughStandardSurface()
         {

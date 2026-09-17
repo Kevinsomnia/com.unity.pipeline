@@ -49,6 +49,26 @@ namespace Unity.Pipeline.Tests.Editor
             Assert.IsNull(driver, "Bootstrap should do nothing when there is no usable config");
         }
 
+        [Test] // In-editor code reload must not depend on the runtime server (a player-build
+               // feature): with no driver to run discovery, Bootstrap registers the targets itself.
+        public void Bootstrap_NoUsableConfig_StillRegistersCodeReloadTargets()
+        {
+            CodeReload.CodeReloadRegistry.ClearAllForTesting();
+            try
+            {
+                var driver = RuntimePipelineBootstrap.Bootstrap();
+
+                Assert.IsNull(driver);
+                var ids = CodeReload.CodeReloadRegistry.GetStats().ReloadableMethodIds;
+                CollectionAssert.Contains(ids, "InPlaceReloadProbe.Compute",
+                    "Entering Play Mode with the runtime server disabled must still register [CodeReload] targets");
+            }
+            finally
+            {
+                CodeReload.CodeReloadRegistry.ClearAllForTesting();
+            }
+        }
+
         [Test]
         public void Bootstrap_ConfigEnabled_CreatesDriverWithConfig()
         {

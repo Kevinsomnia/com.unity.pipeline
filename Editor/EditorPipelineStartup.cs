@@ -67,6 +67,7 @@ namespace Unity.Pipeline.Editor
             // Handle domain reloads and editor shutdown
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
             EditorApplication.quitting += OnEditorQuitting;
+            EditorApplication.wantsToQuit += OnEditorWantsToQuit;
 
             // Handle domain reload detection
             AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
@@ -293,6 +294,18 @@ namespace Unity.Pipeline.Editor
             // free. Restore TypeCache discovery explicitly here instead of relying on that reload.
             if (state == PlayModeStateChange.EnteredEditMode)
                 CommandRegistry.SetDiscovery(new TypeCacheCommandDiscovery());
+
+            // Dynamic command registrations (CommandRegistry.RegisterCommand) are static state with
+            // domain-reload lifetime, and a script registering from Awake/OnEnable re-registers on
+            // every Play Mode entry. With domain reload disabled nothing resets the registry between
+            // sessions, so the second entry would throw "already registered dynamically" and a
+            // surviving entry would hold a delegate bound to the previous session's destroyed
+            // object. Bracket the session here to clear what it registered; registrations made in
+            // Edit Mode are kept, since nothing re-runs to restore them.
+            if (state == PlayModeStateChange.ExitingEditMode)
+                CommandRegistry.PlayModeSessionStarted();
+            else if (state == PlayModeStateChange.EnteredEditMode)
+                CommandRegistry.PlayModeSessionEnded();
         }
 
         /// <summary>
@@ -301,12 +314,13 @@ namespace Unity.Pipeline.Editor
         private static void OnEditorQuitting()
         {
             StopServer(); // Stop() shuts down the server's own dispatcher.
+        }
 
-            // After StopServer, so the session is closed last. A command that finished in the same
-            // frame as the quit may still have its report queued on the dispatcher, and Shutdown
-            // drops it — a lost report is preferable to running arbitrary queued work while the
-            // Editor tears down.
+        private static bool OnEditorWantsToQuit()
+        {
+            // WARNING: we need to fire SessionStop in WantsToQuit. Firing in Quits won't actually send the event.
             PipelineAnalytics.SendSessionStoppedIfStarted();
+            return true;
         }
 
         /// <summary>

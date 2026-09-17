@@ -2,20 +2,21 @@
 
 Unity package for **remote-controlling a running Unity Editor (or dev Player) over HTTP**.
 A client — CLI, CI, or an agent — connects and executes registered commands: recompile,
-run tests, eval C#, hot-reload files, play-mode control, status/heartbeat.
+run tests, eval C#, code-reload files, play-mode control, status/heartbeat.
 
 ## Layout (standard UPM package)
 
 | Folder | Assembly | Notes |
 |--------|----------|-------|
-| `Runtime/` | `Unity.Pipeline` | Ships in player builds. HTTP server base, command registry, models, runtime commands, hot reload, player server. |
-| `Runtime/IlInterpreter/` | `Unity.Pipeline.IlInterpreter` | IL interpreter (IlInterpreter VM) that executes eval snippets and hot-reloaded method bodies where `Reflection.Emit` is unavailable (IL2CPP). Referenced by both `Unity.Pipeline` and `Unity.Pipeline.Editor`. |
-| `Runtime/Analyzers/` | — | Shipped `IlInterpreterAnalyzer.dll` — Roslyn analyzer (MS002–MS023) surfacing the interpreter's C# subset on `[HotReload]` method bodies. Built from `IlInterpreter/analyzer/` at the repo root (see its `README.md`); auto-synced on Release builds — never edit the DLL by hand. |
-| `Editor/` | `Unity.Pipeline.Editor` | Editor-only. Live server + its owner, settings asset, editor commands, test runner, hot-reload watcher, build processors (`Editor/BuildProcessors/`, incl. the hot-reload `link.xml` generator). |
-| `CodeGen/` | `Unity.Pipeline.CodeGen` | ILPostProcessor (Mono.Cecil) for in-place hot reload. Root-level by Unity convention (cf. Burst/Entities) — leave as-is. |
+| `Runtime/` | `Unity.Pipeline` | Ships in **development** player builds only (`defineConstraints: UNITY_EDITOR \|\| DEVELOPMENT_BUILD \|\| ENABLE_RUNTIME_PIPELINE`). HTTP server base, command registry, models, runtime commands, code reload, player server. |
+| `Runtime/Attributes/` | `Unity.Pipeline.Attributes` | The `[CodeReload]` / `[OnCodeReload]` attributes, **unconstrained** so user code tagged with them still compiles for release builds (where they are inert — nothing weaves them). |
+| `Runtime/IlInterpreter/` | `Unity.Pipeline.IlInterpreter` | IL interpreter (IlInterpreter VM) that executes eval snippets and reloaded method bodies where `Reflection.Emit` is unavailable (IL2CPP). Referenced by both `Unity.Pipeline` and `Unity.Pipeline.Editor`. |
+| `Runtime/Analyzers/` | — | Shipped `IlInterpreterAnalyzer.dll` — Roslyn analyzer (MS002–MS023) surfacing the interpreter's C# subset on `[CodeReload]` method bodies. Built from `IlInterpreter/analyzer/` at the repo root (see its `README.md`); auto-synced on Release builds — never edit the DLL by hand. |
+| `Editor/` | `Unity.Pipeline.Editor` | Editor-only. Live server + its owner, settings asset, editor commands, test runner, code-reload watcher, build processors (`Editor/BuildProcessors/`, incl. the code-reload `link.xml` generator). |
+| `CodeGen/` | `Unity.Pipeline.CodeGen` | ILPostProcessor (Mono.Cecil) for in-place code reload. Root-level by Unity convention (cf. Burst/Entities) — leave as-is. |
 | `Tests/Editor/` | `Unity.Pipeline.Tests.Editor` | **EditMode** suite (the main one). |
 | `Tests/Runtime/` | `Unity.Pipeline.Tests.Runtime` | **PlayMode** suite. |
-| `Samples~/` | — | Hot-reload sample scenes. |
+| `Samples~/` | — | Code-reload sample scenes. |
 
 ## Architecture entry points
 
@@ -28,12 +29,12 @@ run tests, eval C#, hot-reload files, play-mode control, status/heartbeat.
 - Commands are discovered via `[CliCommand]` attributes. Editor command groups live under
   `Editor/Commands/` (Assets, Scenes, GameObjects, Prefabs, Scripts, Build, PackageManager,
   ProjectSettings, …); runtime commands under `Runtime/`.
-- **Interpreter path (IL2CPP-safe eval & hot reload)** — `Runtime/IlInterpreter/ScriptInterpreter.cs`
+- **Interpreter path (IL2CPP-safe eval & code reload)** — `Runtime/IlInterpreter/ScriptInterpreter.cs`
   is the VM core; `Runtime/Compilation/IlInterpreterHostBindings.cs` (`CreateStandard()`) builds the
-  host surface it may call — consumed by eval, hot reload, and the `link.xml` generator
-  (`Editor/BuildProcessors/HotReloadLinkXmlGenerator.cs`); see the repo-root `CONTEXT.md` glossary
-  for the drift invariant. `Runtime/Compilation/InterpreterHotReloadExecutor.cs` routes reloaded
-  method bodies into the VM; `Editor/EditorHotReloadWatcher.cs` owns the file-watch → push-reload
+  host surface it may call — consumed by eval, code reload, and the `link.xml` generator
+  (`Editor/BuildProcessors/CodeReloadLinkXmlGenerator.cs`); see the repo-root `CONTEXT.md` glossary
+  for the drift invariant. `Runtime/Compilation/InterpreterCodeReloadExecutor.cs` routes reloaded
+  method bodies into the VM; `Editor/EditorCodeReloadWatcher.cs` owns the file-watch → push-reload
   loop.
 - **`Editor/Authoring/`** — helpers shared by state-changing commands: `AuthoringUndoScope`
   (collapses a command's `Undo`-registered mutations into one step) and `ProjectPaths`/`ObjectResolver`

@@ -5,7 +5,7 @@
   * [Safety & mutations](safety-and-mutations.md)
   * [Connectivity](connectivity.md)
   * [Runtime connection & setup](runtime-setup.md)
-  * [Hot reload](hot-reload.md)
+  * [Reloading code](code-reload.md)
   * [Tests architecture](testing.md)
   * [Analytics](analytics.md)
 * Command reference
@@ -20,6 +20,7 @@
   * [Baking commands](commands/baking.md)
   * [Navigation & selection commands](commands/navigation.md)
   * [Capture commands](commands/capture.md)
+  * [Wait commands](commands/wait.md)
   * [Build, compilation & test commands](commands/build-and-compilation.md)
   * [Project settings commands](commands/project-settings.md)
   * [Package Manager commands](commands/package-manager.md)

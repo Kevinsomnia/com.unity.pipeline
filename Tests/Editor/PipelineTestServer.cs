@@ -62,6 +62,7 @@ namespace Unity.Pipeline.Tests.Editor
             // back to the main thread, which this method deliberately blocks below while pumping —
             // the task could never complete (sync-over-async deadlock). The server side still needs
             // the main thread, which the ProcessWorkQueue pump below provides.
+            var reportedBefore = m_Reported.Count;
             var task = Task.Run(() => m_Client.ExecuteCommandAsync(command, parameters));
 
             var start = DateTime.UtcNow;
@@ -75,9 +76,17 @@ namespace Unity.Pipeline.Tests.Editor
                 Thread.Sleep(1);
             }
 
-            // The response is written before the post is queued, so the client task can complete
-            // with the post still pending. Pump once more, standing in for the editor update tick,
-            // so ReportedOnMainThread is current on return.
+            // The server writes the response bytes first and reports the finished interaction
+            // afterwards, still on its HTTP thread, so the client task can complete a few
+            // milliseconds before OnCommandDone runs. Wait for that report (bounded), otherwise a
+            // test reading Reported right after Execute races it. Then pump once more, standing in
+            // for the editor update tick, so ReportedOnMainThread is current on return too.
+            var reportWait = DateTime.UtcNow;
+            while (m_Reported.Count <= reportedBefore && (DateTime.UtcNow - reportWait).TotalMilliseconds < 2000)
+            {
+                m_Server.Dispatcher.ProcessWorkQueue();
+                Thread.Sleep(1);
+            }
             m_Server.Dispatcher.ProcessWorkQueue(int.MaxValue);
 
             return task.GetAwaiter().GetResult();

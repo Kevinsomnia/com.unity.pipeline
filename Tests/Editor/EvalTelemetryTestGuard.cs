@@ -10,7 +10,7 @@ using Unity.Pipeline.Telemetry;
 /// <summary>
 /// Redirects <see cref="EvalUsageTelemetry.OverrideDirectory"/> to a throwaway temp directory for the
 /// entire EditMode run. Many suites run evals through the live server without going near the telemetry
-/// fixtures (JobEndpointTests, ApiEndpointsTests, hot-reload suites, …); without this suite-level
+/// fixtures (JobEndpointTests, ApiEndpointsTests, code-reload suites, …); without this suite-level
 /// redirect each of those evals would append a record to the REAL project's
 /// <c>Library/Pipeline/eval-usage.jsonl</c>, polluting the dogfood telemetry with test noise. The
 /// telemetry-specific fixtures keep their own per-fixture redirects — they save this fixture's

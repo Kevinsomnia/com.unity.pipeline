@@ -2179,7 +2179,7 @@ namespace Unity.Pipeline
         /// <summary>
         /// Whether a command reported success. A command fails in two ways: by throwing, which the
         /// caller has already accounted for, or by RETURNING a response that carries its own
-        /// failure — eval, hot reload, run_script and test runs all do the latter, so nothing
+        /// failure — eval, code reload, run_script and test runs all do the latter, so nothing
         /// throws and the outer envelope says success while the inner result says otherwise.
         /// </summary>
         private static bool IsSuccessfulResult(object result)
@@ -2629,7 +2629,9 @@ namespace Unity.Pipeline
             m_CurrentServer = this;
             try
             {
-                return command.Method.Invoke(null, parameters);
+                // Target is null for every attribute-declared command (they are static) and carries
+                // the receiver for a dynamically registered instance-method handler.
+                return command.Method.Invoke(command.Target, parameters);
             }
             catch (System.Reflection.TargetInvocationException tie) when (tie.InnerException != null)
             {

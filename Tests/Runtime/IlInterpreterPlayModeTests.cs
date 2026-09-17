@@ -16,7 +16,7 @@ namespace Unity.Pipeline.Tests.Runtime
     class IlInterpreterPlayModeTests
     {
         // Compile a statement body and run it through the interpreter directly, against the shared host
-        // binding (IlInterpreterHostBindings.CreateStandard) — the IL2CPP-safe path hot reload uses in the
+        // binding (IlInterpreterHostBindings.CreateStandard) — the IL2CPP-safe path code reload uses in the
         // player (no Assembly.Load).
         static object RunViaInterpreter(string body)
         {

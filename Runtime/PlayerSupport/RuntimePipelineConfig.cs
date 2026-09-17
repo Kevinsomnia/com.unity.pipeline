@@ -128,7 +128,15 @@ namespace Unity.Pipeline.Config
         {
             var path = GetAbsoluteSettingsPath();
             Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var previousWrite = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
             File.WriteAllText(path, JsonUtility.ToJson(this, true));
+
+            // GetLiveMaxWorkItemsPerFrame and the settings page detect changes by last-write time.
+            // Windows stamps writes with the system clock tick (~15 ms), so two saves in quick
+            // succession can share a stamp and the second one goes unnoticed. Make every save
+            // observable by moving the stamp forward when the file system did not.
+            if (File.GetLastWriteTimeUtc(path) <= previousWrite)
+                File.SetLastWriteTimeUtc(path, previousWrite.AddMilliseconds(1));
         }
 
         /// <summary>

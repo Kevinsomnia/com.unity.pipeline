@@ -98,7 +98,13 @@ namespace Unity.Pipeline.Editor.Commands.Batch
         {
             "build", "switch_build_target",
             "editor_play", "editor_stop", "editor_pause",
-            "recompile", "eval", "eval_file", "run_script", "menu", "batch"
+            "recompile", "eval", "eval_file", "run_script", "menu", "batch",
+            // A synchronous wait inside a batch cannot make progress: the batch holds the main
+            // thread for its whole turn, so the editor state the condition watches cannot change —
+            // the wait just burns its full timeout inside the batch. Use an async wait_for before
+            // or after the batch instead. (wait_status/wait_cancel are quick reads and stay
+            // batchable.)
+            "wait_for"
         };
 
         /// <summary>Excluded command families matched by name prefix (e.g. all <c>package_*</c>).</summary>

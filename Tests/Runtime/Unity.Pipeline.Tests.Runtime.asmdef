@@ -4,6 +4,7 @@
     "references": [
         "UnityEngine.TestRunner",
         "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
         "Unity.Pipeline.IlInterpreter"
     ],
     "includePlatforms": [],
@@ -15,7 +16,8 @@
     ],
     "autoReferenced": true,
     "defineConstraints": [
-        "UNITY_INCLUDE_TESTS"
+        "UNITY_INCLUDE_TESTS",
+        "UNITY_EDITOR || DEVELOPMENT_BUILD || ENABLE_RUNTIME_PIPELINE"
     ],
     "versionDefines": [],
     "noEngineReferences": false

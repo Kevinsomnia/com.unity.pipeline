@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
-using System.Reflection.Metadata.Ecma335;
-using System.Reflection.PortableExecutable;
+// The package bundles System.Reflection.Metadata renamed with a "UnityPipeline." prefix (Runtime/Plugins/CodeAnalysis);
+// the dotnet test projects reference the same DLLs (IlInterpreter/BundledRoslyn.props).
+using UnityPipeline.System.Reflection.Metadata;
+using UnityPipeline.System.Reflection.Metadata.Ecma335;
+using UnityPipeline.System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
 
 namespace IlInterpreter.Interpreter
@@ -47,12 +49,12 @@ sealed partial class ScriptInterpreter : IDisposable
         _allocator = allocator ?? MarshalFrameAllocator.Instance;
     }
 
-    // Parse the script IL; disposes any previously loaded assembly first (hot reload).
+    // Parse the script IL; disposes any previously loaded assembly first (code reload).
     // Throws ScriptValidationException if any method can't be lowered — failing at Load,
     // where the user can act on it, rather than at Invoke time.
     // lenient=true keeps loading when individual methods can't be lowered (each becomes a skipped
     // stub queryable via TryGetLoweringSkip) instead of throwing for the whole assembly — see
-    // IrLowerer.LowerAll. Hot reload passes true so one bad method doesn't drop a whole file's reload.
+    // IrLowerer.LowerAll. Code reload passes true so one bad method doesn't drop a whole file's reload.
     public void Load(IScript script, bool lenient = false)
     {
         _parsed?.PdbProvider?.Dispose();
@@ -114,7 +116,7 @@ sealed partial class ScriptInterpreter : IDisposable
     }
 
     // True if the loaded script defines a method with this (simple) name. Lets callers
-    // probe for an optional entry point (e.g. a hot-reload override) without catching the
+    // probe for an optional entry point (e.g. a code-reload override) without catching the
     // "method not found" exception that Invoke throws.
     public bool HasMethod(string name) => _parsed != null && _parsed.ByName.ContainsKey(name);
 
@@ -126,7 +128,7 @@ sealed partial class ScriptInterpreter : IDisposable
 
     // A method that exists but was skipped at load — Lowered==null with a reason — because it
     // couldn't be lowered under lenient loading (see Load). Its call sites throw the reason if
-    // reached, so the hot-reload executor skips registering just that override instead of the file.
+    // reached, so the code-reload executor skips registering just that override instead of the file.
     public bool TryGetLoweringSkip(string methodName, out string reason)
     {
         if (_parsed != null && _parsed.ByName.TryGetValue(methodName, out var m)
@@ -474,6 +476,7 @@ sealed partial class ScriptInterpreter : IDisposable
         public Dictionary<int, HostEntry>                 HostCalls = null!;   // MemberRef token → host method
         public Dictionary<int, HostEntry>                 HostCtors = null!;   // MemberRef token → host constructor
         public Dictionary<int, HostBinding.FieldEntry>    HostFields = null!;  // MemberRef token → host field
+        public Dictionary<int, int>                       HostFieldDeclTypeTok = null!; // host field MemberRef token → declaring TypeRef token (ensure-init of boxed struct locals)
         public Dictionary<int, string>                    TokenNames = null!;  // MemberRef token → "Type.Method/N" for diagnostics
         public Dictionary<int, (ScriptTypeDescriptor, int)> FieldSlots = null!;     // FieldDef token → (type, slot)
         public Dictionary<int, SType>                        FieldSTypes = null!;  // FieldDef token → numeric type (for IR lowering)
@@ -532,7 +535,7 @@ sealed partial class ScriptInterpreter : IDisposable
     static ParsedAssembly Parse(byte[] bytes, HostBinding? binding, Action<string> logSink)
     {
         var pe     = new PEReader(new MemoryStream(bytes), PEStreamOptions.PrefetchEntireImage);
-        var reader = pe.GetMetadataReader();
+        MetadataReader reader = pe.GetMetadataReader();
 
         // --- Demand-time auto-bind: register this script's referenced host types on first use ---
         // When the binding carries an AutoBindResolver policy, resolve every TypeRef the script
@@ -952,6 +955,7 @@ sealed partial class ScriptInterpreter : IDisposable
         var hostCalls  = new Dictionary<int, HostEntry>();
         var hostCtors  = new Dictionary<int, HostEntry>();
         var hostFields = new Dictionary<int, HostBinding.FieldEntry>();
+        var hostFieldDeclTypeTok = new Dictionary<int, int>();
         var tokenNames = new Dictionary<int, string>();
         var unboundHostMembers = new List<string>();
 
@@ -981,6 +985,8 @@ sealed partial class ScriptInterpreter : IDisposable
                 if (binding != null && binding.TryGetField($"{typeName2}.{memberName}", out var fe))
                 {
                     hostFields[token] = fe!;
+                    if (memberRef.Parent.Kind == HandleKind.TypeReference)
+                        hostFieldDeclTypeTok[token] = MetadataTokens.GetToken(memberRef.Parent);
                     // Classify the field type so the IR lowerer can emit ldfld_i4/ldfld_r4. Prefer the
                     // binding's FieldSt (derived from the CLR field type, so it knows an enum is I4); the
                     // signature-byte guess below can't distinguish an enum (0x11 VALUETYPE) from a struct
@@ -1467,6 +1473,32 @@ sealed partial class ScriptInterpreter : IDisposable
                 if (name != "" && binding.TryGetTypeByName(name, out var t) && t != null)
                     tokenTypes[tok] = t;
             }
+
+            // `new S { x = 1 }` / `default(S)` on a BOXED host struct local (AllowType, the
+            // auto-bind default) lowers to `ldloca; initobj S; ldloca; stfld x`. The O slot has
+            // no box yet, and stfld on null threw "Non-static field requires a target" (found
+            // live in CubeFlipr's Update). Give initobj a 0-arg "ctor" keyed by the TYPE token
+            // — disjoint from the MemberRef tokens real ctors use — so the lowerer can emit
+            // newobj_host to produce the default box for the following stores to mutate in
+            // place. Nullable<T> keeps the ldnull path (null IS its representation here);
+            // primitives/enums live in numeric slots; flat structs never reach the O-slot path.
+            foreach (var kv in tokenTypes)
+            {
+                var vt = kv.Value;
+                if (!vt.IsValueType || vt.IsPrimitive || vt.IsEnum || Nullable.GetUnderlyingType(vt) != null)
+                    continue;
+                if (hostCtors.ContainsKey(kv.Key)) continue;
+                var vtLocal = vt;
+                hostCtors[kv.Key] = new HostEntry
+                {
+                    Binding = new HostBinding.Entry
+                    {
+                        Delegate = (_, _) => Activator.CreateInstance(vtLocal),
+                        ParamCount = 0, HasThis = false,
+                    },
+                    IsVoid = true,
+                };
+            }
         }
 
         // --- Embedded PDB: read sequence points for source-mapped errors ---
@@ -1483,7 +1515,7 @@ sealed partial class ScriptInterpreter : IDisposable
         {
             var pdbReader = pdbProvider.GetMetadataReader();
             // Document handle → short file name, resolved once per document. With #line directives
-            // in the compiled source (the hot-reload transform emits them), documents are the USER's
+            // in the compiled source (the code-reload transform emits them), documents are the USER's
             // files, so the name makes error locations self-locating: " at line 394 (TankAI.cs)".
             var docNames = new Dictionary<DocumentHandle, string>();
             foreach (var handle in reader.MethodDefinitions)
@@ -1522,6 +1554,7 @@ sealed partial class ScriptInterpreter : IDisposable
             ByName      = byName,
             HostCalls   = hostCalls,
             HostCtors   = hostCtors,
+            HostFieldDeclTypeTok = hostFieldDeclTypeTok,
             HostFields  = hostFields,
             TokenNames  = tokenNames,
             FieldSlots     = fieldSlots,
@@ -5119,8 +5152,14 @@ sealed partial class ScriptInterpreter : IDisposable
                         // any execution path would NRE without this guard.
                         // Optimization: skip if the slot is already known initialized in this basic block
                         // (tracked in ensuredScriptSlots). Cleared at block boundaries and after calls/branches.
+                        // Same for a BOXED host struct local (`S s; s.x = 1; s.y = 2;` with no
+                        // initobj): the field's declaring TypeRef token has a synthetic default
+                        // ctor (see the parse-time hostCtors registration), and ensure_script
+                        // creates the box through it when the slot is still null.
                         if (tag >= 0 && slotTypes[actualObj] == SType.O
-                            && asm.FieldToTypeDef.TryGetValue(tok, out int fieldTypeDef))
+                            && (asm.FieldToTypeDef.TryGetValue(tok, out int fieldTypeDef)
+                                || (asm.HostFieldDeclTypeTok.TryGetValue(tok, out fieldTypeDef)
+                                    && asm.HostCtors.ContainsKey(fieldTypeDef))))
                         {
                             if (!ensuredScriptSlots.Contains(actualObj))
                             {
@@ -5615,6 +5654,18 @@ sealed partial class ScriptInterpreter : IDisposable
                                 // fuzzing: `(byte)(p*0)` folds to 0, so `(...).ToString()` saw null).
                                 slotTypes[targetSlot] = pst;
                                 Emit3(ir, irToIl, pst == SType.R4 ? Op.ldc_r4 : Op.ldc_i4, targetSlot, 0, instrStart);
+                            }
+                            else if (asm.HostCtors.ContainsKey(typeDefTok))
+                            {
+                                // Boxed host struct local: materialize the default box so the
+                                // initializer's stfld sequence has a target (registered at parse
+                                // time, keyed by the type token).
+                                int hostTypeTokIdx = tokens.Count; tokens.Add(typeDefTok);
+                                ir.Add((uint)Op.newobj_host); irToIl.Add(instrStart);
+                                ir.Add((uint)targetSlot); irToIl.Add(instrStart);
+                                ir.Add((uint)hostTypeTokIdx); irToIl.Add(instrStart);
+                                ir.Add(0u); irToIl.Add(instrStart); // argc = 0
+                                ensuredScriptSlots.Add(targetSlot);
                             }
                             else
                             {
@@ -6186,7 +6237,7 @@ sealed partial class ScriptInterpreter : IDisposable
 
         // Runtime Type for a `box` token that names a HOST enum (TypeRef parent), null otherwise.
         // Script-declared enums are TypeDefs — no runtime Type exists, so they keep the int form.
-        static Type ResolveHostEnumType(ParsedAssembly asm, int tok)
+        static Type? ResolveHostEnumType(ParsedAssembly asm, int tok)
         {
             if (asm.HostSurface == null) return null;
             try

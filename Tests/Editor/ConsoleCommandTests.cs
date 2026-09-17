@@ -114,6 +114,80 @@ namespace Unity.Pipeline.Tests.Editor
             CollectionAssert.Contains(paramNames, "tail");
             CollectionAssert.Contains(paramNames, "level");
             CollectionAssert.Contains(paramNames, "since");
+            CollectionAssert.Contains(paramNames, "since_session");
+        }
+
+        [Test]
+        public void GetConsole_ReportsSessionAndCounts()
+        {
+            Add(LogType.Log, "plain");
+            Add(LogType.Error, "broken");
+
+            var response = ConsoleCommand.GetConsole();
+
+            Assert.IsNotEmpty(response.Session, "A follow client needs the session to know its cursor is still valid");
+            Assert.AreEqual(ConsoleLogCapture.Buffer.Session, response.Session);
+            Assert.GreaterOrEqual(response.Counts.Error, 1);
+            Assert.GreaterOrEqual(response.Counts.Log, 1);
+        }
+
+        [Test]
+        public void GetConsole_ForeignSession_ReturnsTailAndReset()
+        {
+            Add(LogType.Log, "before");
+            var cursor = ConsoleCommand.GetConsole().Cursor;
+            Add(LogType.Log, "after");
+
+            // The reported symptom: a cursor from an earlier editor session used to filter out every
+            // entry and read as "nothing new".
+            var response = ConsoleCommand.GetConsole(since: cursor, since_session: "some-earlier-session");
+
+            Assert.IsTrue(response.Reset);
+            CollectionAssert.AreEqual(new[] { "before", "after" }, MineInOrder(response));
+        }
+
+        [Test]
+        public void ConsoleStatus_IsDiscoverableAndReturnsNoEntries()
+        {
+            CommandRegistry.SetDiscovery(new TypeCacheCommandDiscovery());
+            var command = CommandRegistry.DiscoverCommands().FirstOrDefault(c => c.Name == "console_status");
+
+            Assert.IsNotNull(command, "console_status should be discoverable");
+            Assert.IsFalse(command.MainThreadRequired, "console_status must stay pollable while the editor is busy");
+
+            Add(LogType.Error, "broken");
+            var response = ConsoleCommand.GetConsoleStatus();
+
+            Assert.IsEmpty(response.Entries, "console_status reports counters only");
+            Assert.GreaterOrEqual(response.Counts.Error, 1);
+            Assert.AreEqual(ConsoleLogCapture.Buffer.LastSeq, response.Cursor);
+        }
+
+        [Test]
+        public void ClearConsole_RemovesSeededMarkerButKeepsCursor()
+        {
+            Add(LogType.Log, "doomed");
+            var cursorBefore = ConsoleLogCapture.Buffer.LastSeq;
+
+            ConsoleCommand.ClearConsole();
+
+            CollectionAssert.IsEmpty(MineInOrder(ConsoleCommand.GetConsole()),
+                "Cleared entries must not come back");
+            Assert.AreEqual(cursorBefore, ConsoleLogCapture.Buffer.LastSeq,
+                "The cursor must survive a clear, so a follow client sees a gap rather than silently skipping it");
+        }
+
+        [Test]
+        public void ClearConsole_ViaClient_Succeeds()
+        {
+            using (var server = new PipelineTestServer())
+            {
+                var response = server.Execute("clear_console");
+
+                Assert.IsTrue(response.IsSuccess, $"clear_console should succeed: {response.Error}");
+                Assert.IsTrue(response.HasValidJson, "Response should have valid JSON");
+                Assert.IsTrue(response.JsonResponse.ContainsKey("result"), "Should have result field");
+            }
         }
     }
 }
