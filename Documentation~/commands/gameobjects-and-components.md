@@ -68,17 +68,85 @@ Set a GameObject's local position/rotation(euler)/scale. Omitted channels are le
 **Notes:** Undo-able. A GameObject in a prefab asset is saved to the `.prefab` file, the same way as a component in [`component set_properties`](#component-set_properties).
 
 ### `gameobject set_parent`
-Reparent a GameObject under a new parent, or detach it to scene root when no parent is given.
+Reparent a GameObject under a new parent, or detach it to scene root when no parent is given. Optionally place it at a sibling index rather than last.
 
 | **Parameter** | **Required** | **Default** | **Description** |
 | :--- | :--- | :--- | :--- |
 | `target` | Yes | None | Handle of the GameObject to reparent. |
 | `parent` | No | `–` | Handle of the new parent. Omit (or empty) to move the object to the scene root. |
 | `world-position-stays` | No | `true` | Keep the object's world position when reparenting. Default true. |
+| `sibling-index` | No | `–` | Position among the new parent's children. Omit to append last, as reparenting does by default. |
 
 **Returns:** `AuthoringResult` of the reparented GameObject.
 **Fails:** `Failed` when the target is inside a prefab instance but isn't its outermost root, as the Editor refuses that move (unpack the instance or edit the prefab asset instead), or when the parent is the target itself or one of its children. `InvalidUsage` when the target or the parent is a GameObject in a prefab or model asset: only [`prefab save_contents`](prefabs.md#prefab-save_contents) changes a prefab's hierarchy, and a model's comes from its import.
+**Notes:** Undo-able. The reparent and its placement revert as one Undo step.
+
+### `gameobject get_transform`
+Read a GameObject's local and world position/rotation(euler)/scale, its parent, sibling index and child count.
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `target` | Yes | None | Handle of the GameObject to read. |
+
+**Returns:** `{ target, parent, siblingIndex, childCount, localPosition, localRotation, localScale, position, rotation, lossyScale }`. Rotations are Euler angles in degrees, as `gameobject set_transform` takes them. `parent` is null for a scene root.
+
+### `gameobject set_world_transform`
+Set a GameObject's world position/rotation(euler). Omitted channels are left unchanged. A GameObject in a prefab asset is saved to the prefab file; Ctrl+Z reverts it in memory, not the saved file.
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `target` | Yes | None | Handle of the GameObject to modify. |
+| `position` | No | `–` | World position as [x,y,z]. |
+| `rotation` | No | `–` | World rotation as Euler angles [x,y,z] in degrees. |
+
+**Returns:** `AuthoringResult` of the moved GameObject.
+**Fails:** `InvalidUsage` when a channel isn't an `[x,y,z]` array; every channel is checked before any is applied. `InvalidUsage` for a GameObject in a prefab asset outside the authoring root, or inside a transactional `job batch` (`not_batchable_transactional`; run the command standalone or with `transactional: false`).
+**Notes:** Undo-able. A GameObject in a prefab asset is saved to the `.prefab` file, the same way as a component in [`component set_properties`](#component-set_properties). World scale is read-only in Unity (`lossyScale`), so use [`gameobject set_transform`](#gameobject-set_transform) for local scale.
+
+### `gameobject get_children`
+List a GameObject's direct children in sibling order, or its whole subtree, depth first, with `recursive`.
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `target` | Yes | None | Handle of the parent GameObject. |
+| `recursive` | No | `false` | Include every descendant, depth first, rather than only direct children. |
+| `include-inactive` | No | `true` | Include children whose GameObject is inactive. |
+
+**Returns:** One record per child: its `AuthoringResult` identity plus `name`, `siblingIndex`, `activeSelf` and `childCount`.
+
+### `gameobject get_siblings`
+List the GameObjects sharing a parent with the target, itself included, in sibling order. A scene root's siblings are the other roots of its scene.
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `target` | Yes | None | Handle of the GameObject to list siblings around. |
+| `include-inactive` | No | `true` | Include siblings whose GameObject is inactive. |
+
+**Returns:** One record per sibling, in the same shape as `gameobject get_children`. The target is one of them, so its `siblingIndex` says where it sits.
+
+### `gameobject set_sibling_index`
+Move a GameObject to a position among its siblings, which decides uGUI draw and layout order.
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `target` | Yes | None | Handle of the GameObject to move. |
+| `index` | Yes | None | Zero-based position among its siblings. -1, or any index past the end, moves it last. |
+
+**Returns:** The moved GameObject's record, with the `siblingIndex` it landed on.
+**Fails:** `Failed` when the target is inside a prefab instance but isn't its outermost root, because the instance keeps the prefab's order (unpack the instance or edit the prefab asset instead). `InvalidUsage` when the target is a GameObject in a prefab or model asset: only [`prefab save_contents`](prefabs.md#prefab-save_contents) changes a prefab's hierarchy, and a model's comes from its import.
 **Notes:** Undo-able.
+
+### `gameobject set_child_order`
+Reorder a GameObject's children by naming them in their new order. Children left out keep their relative order and follow the named ones.
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `target` | Yes | None | Handle of the parent GameObject. |
+| `children` | Yes | None | Child handles (path/guid/globalId/instanceId) in the order they should end up. Every entry must already be a child of the target. |
+
+**Returns:** One record per child, in the new order.
+**Fails:** `InvalidUsage` for an empty list, a handle that is not a child of the target, a child named twice, or a target in a prefab or model asset (only [`prefab save_contents`](prefabs.md#prefab-save_contents) changes a prefab's hierarchy, and a model's comes from its import); `NotFound` for a handle that matches nothing; `Failed` for a child that a prefab instance inherits from its prefab. Children added to the instance can move. Every handle resolves before anything moves, so a failure leaves the order as it was.
+**Notes:** Undo-able (the whole reorder reverts as one step).
 
 ### `gameobject set_active`
 Set a GameObject's active self-state (activeSelf). A GameObject in a prefab asset is saved to the prefab file; Ctrl+Z reverts it in memory, not the saved file.

@@ -17,10 +17,11 @@ fork onto it.
 | `Editor/` | `Unity.Pipeline.Editor` | HTTP server, command registry, models, console capture, commands, test runner. |
 | `Editor/Attributes/` | `Unity.Pipeline.Attributes` | The command-authoring API. URP references this assembly by name from Unity 6.7 on. |
 | `Editor/Previews/Gltf/` | `Unity.Pipeline.Editor.Previews.Gltf` | glTF previews. Built only when `com.unity.cloud.gltfast` is installed. |
+| `Tests/Editor/` | `Unity.Pipeline.Tests.Editor` | Tests for the fork's own commands. Built only with `UNITY_INCLUDE_TESTS`, so a project lists the package under `testables` to run them. |
 | `Documentation~/` | none | User docs: command reference, connectivity, authoring guides. Unity does not import it. |
 
-There are no tests here: upstream moved them to the separate `com.unity.pipeline.tests` package,
-which also covers the features this fork strips.
+Upstream's own tests live in the separate `com.unity.pipeline.tests` package, which also covers the
+features this fork strips. `RecordingCommandHost` lets a test call a command method directly.
 
 ## Architecture entry points
 

@@ -221,13 +221,14 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
         /// Editor's drag-to-reparent behavior.
         /// </summary>
         [CliGroupCommand(Group,
-            "Reparent a GameObject under a new parent, or detach it to scene root when no parent is given.",
+            "Reparent a GameObject under a new parent, or detach it to scene root when no parent is given. Optionally place it at a sibling index rather than last.",
             Tags = new[] { "gameobjects" },
             Effect = CommandEffect.Additive, Revertible = true)]
         internal static ExitCode SetParent(CommandContext cmd,
             [CliArg("target", "Handle of the GameObject to reparent.", Required = true)] ObjectRef target,
             [CliArg("parent", "Handle of the new parent. Omit (or empty) to move the object to the scene root.")] ObjectRef parent = null,
-            [CliArg("world-position-stays", "Keep the object's world position when reparenting. Default true.")] bool worldPositionStays = true)
+            [CliArg("world-position-stays", "Keep the object's world position when reparenting. Default true.")] bool worldPositionStays = true,
+            [CliArg("sibling-index", "Position among the new parent's children. Omit to append last, as reparenting does by default.")] int? siblingIndex = null)
         {
             var code = TryResolveGameObject(target, "target", out var go, out var error);
             if (code != ExitCode.Success)
@@ -239,13 +240,9 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
             if (code != ExitCode.Success)
                 return Fail(cmd, code, error);
 
-            if (PrefabUtility.IsPartOfPrefabInstance(go) && !PrefabUtility.IsOutermostPrefabInstanceRoot(go))
-            {
-                var root = PrefabUtility.GetOutermostPrefabInstanceRoot(go);
-                return Fail(cmd, ExitCode.Failed,
-                    $"Cannot move '{go.name}': it is part of the prefab instance '{root.name}', which the Editor doesn't restructure. " +
-                    $"Unpack the instance ({CommandNames.PrefabUnpack}, with completely=true for nested prefabs) or edit the prefab asset instead.");
-            }
+            error = InstanceRestructureRefusal(go);
+            if (error != null)
+                return Fail(cmd, ExitCode.Failed, error);
 
             // Undo.SetTransformParent refuses this and the prefab case silently, after recording an undo step.
             if (parentTransform != null && parentTransform.IsChildOf(go.transform))
@@ -255,6 +252,9 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
             using (new AuthoringUndoScope("Set Parent"))
             {
                 Undo.SetTransformParent(go.transform, parentTransform, worldPositionStays, "Set Parent");
+                // Reparenting appends, so the move and its placement have to share the Undo step to revert as one.
+                if (siblingIndex.HasValue)
+                    TransformCommands.ApplySiblingIndex(go.transform, siblingIndex.Value);
                 MarkDirty(go);
                 cmd.Result.Write(ObjectResolver.Describe(go));
             }
@@ -496,7 +496,7 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
         }
 
         /// <summary>Why <paramref name="go"/> can't be moved or given children, or null when it isn't in an asset.</summary>
-        private static string AssetRestructureRefusal(GameObject go)
+        internal static string AssetRestructureRefusal(GameObject go)
         {
             if (!EditorUtility.IsPersistent(go))
                 return null;
@@ -505,6 +505,18 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
                 return $"'{go.name}' is in the model '{path}', whose hierarchy comes from its import, so the Editor can't change it.";
             return $"'{go.name}' is in the prefab asset '{path}', whose hierarchy the Editor doesn't change in place. " +
                 $"Use {CommandNames.PrefabSaveContents} to change it.";
+        }
+
+        /// <summary>
+        /// Why <paramref name="go"/> can't be moved within its prefab instance, or null when it can.
+        /// </summary>
+        internal static string InstanceRestructureRefusal(GameObject go)
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(go) || PrefabUtility.IsOutermostPrefabInstanceRoot(go))
+                return null;
+            var root = PrefabUtility.GetOutermostPrefabInstanceRoot(go);
+            return $"Cannot move '{go.name}': it is part of the prefab instance '{root.name}', which the Editor doesn't restructure. " +
+                $"Unpack the instance ({CommandNames.PrefabUnpack}, with completely=true for nested prefabs) or edit the prefab asset instead.";
         }
 
         /// <summary>
@@ -533,7 +545,7 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
         }
 
         /// <summary>Returns why <paramref name="values"/> isn't an [x,y,z] triple, or null when it is (or is omitted and not required).</summary>
-        private static string ValidateVector(float[] values, string argName, bool required = false)
+        internal static string ValidateVector(float[] values, string argName, bool required = false)
         {
             if (values == null)
                 return required ? $"'{argName}' must be an [x,y,z] array but was null." : null;
@@ -565,7 +577,7 @@ namespace Unity.Pipeline.Editor.Commands.GameObjects
         }
 
         /// <summary>Converts a vector already checked by <see cref="ValidateVector"/>.</summary>
-        private static Vector3 ToVector3(float[] values) => new Vector3(values[0], values[1], values[2]);
+        internal static Vector3 ToVector3(float[] values) => new Vector3(values[0], values[1], values[2]);
 
         private static ExitCode TryResolveLayer(string layer, out int index, out string error)
         {

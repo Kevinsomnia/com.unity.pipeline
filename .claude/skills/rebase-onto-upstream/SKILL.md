@@ -152,9 +152,9 @@ or delete it.
 
 ## Verifying
 
-The package has no tests since v1.0; they moved to the separate `com.unity.pipeline.tests`
-package, which tests the features the fork strips. Verification is a headless compile against a
-throwaway project:
+Upstream's tests moved to the separate `com.unity.pipeline.tests` package in v1.0, and it tests
+the features the fork strips. The fork's own commands keep theirs under `Tests/Editor/`.
+Verification is a headless compile against a throwaway project, plus those tests:
 
 ```bash
 SCRATCH=<scratch dir>/pipeline-verify
@@ -182,6 +182,16 @@ Exit 0 and no `error CS` in the log means every assembly built. Check
 Code behind a version define is skipped without the package it needs, so compile a second project
 that also has `com.unity.test-framework`, `com.unity.cloud.gltfast`, `com.unity.multiplayer.playmode`
 and `com.unity.modules.terrain`. It also builds `Unity.Pipeline.Editor.Previews.Gltf.dll`.
+Run the fork's tests there, with `"testables": ["com.unity.pipeline"]` in its manifest:
+
+```bash
+"/c/Program Files/Unity/Hub/Editor/$EDITOR_VERSION/Editor/Unity.exe" -batchmode -nographics -runTests \
+  -testPlatform EditMode -projectPath <second project> -testResults <scratch dir>/results.xml \
+  -logFile <scratch dir>/tests.log -accept-apiupdate
+```
+
+Read the test counts off the root element of `results.xml`. `testables` defines
+`UNITY_INCLUDE_TESTS`, without which the test assembly is silently skipped.
 
 Check the intermediate commits too, not only the tip: `git worktree add --detach` a worktree
 per commit and point the scratch project's manifest at it. A commit that does not build is a

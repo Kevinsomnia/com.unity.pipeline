@@ -131,6 +131,7 @@ namespace Unity.Pipeline.Commands
         internal const string GameobjectSetParent = "gameobject set_parent";
         internal const string GameobjectSetTag = "gameobject set_tag";
         internal const string GameobjectSetTransform = "gameobject set_transform";
+        internal const string GameobjectSetWorldTransform = "gameobject set_world_transform";
 
         // job
         internal const string JobBatch = "job batch";
