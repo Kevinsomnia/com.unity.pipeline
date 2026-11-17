@@ -33,7 +33,6 @@ To upgrade a project from a 0.x version of the package, install a 1.0.x or 1.1.x
 | [Run Pipeline in a development build](run-in-development-build.md) | Build a Player with the Pipeline runtime server enabled, then connect a client to control the Player. |
 | [Reloading code](method-reload.md) | Updating `[MethodReload]` methods in a running game: the `Assembly.Load` and interpreter backends, supported changes, the watcher, and how the woven dispatch works. |
 | [Scene Preview](scene-preview.md) | Building a content archive for any asset on demand and loading it in a player: the preview build profile and preview assemblies settings, `PreviewSceneArtifactImporter`, and `ContentArchiveLoader`. |
-| [Import the Pipeline samples](samples.md) | Where the samples live (`com.unity.pipeline.samples`), how to add the package and import a sample, and what each one demonstrates. |
 
 ## Command index
 
@@ -363,4 +362,3 @@ Unity 7000.0.0a12 and later, with the Terrain module enabled.
 
 - [Command reference](command-reference.md)
 - [Install a package by name](https://docs.unity3d.com/Manual/upm-ui-quick.html)
-- [Import the Pipeline samples](samples.md)

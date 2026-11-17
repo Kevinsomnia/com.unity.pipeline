@@ -9,7 +9,6 @@
   * [Reloading code](method-reload.md)
   * [Scene Preview](scene-preview.md)
   * [Asset previews](asset-previews.md)
-  * [Samples](samples.md)
 * [Custom commands](creating-commands.md)
   * [Introduction to custom commands](introduction-custom-commands.md)
   * [Declare a command](declare-a-command.md)

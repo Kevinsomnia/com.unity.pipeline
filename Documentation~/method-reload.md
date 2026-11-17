@@ -15,7 +15,6 @@ The watch UI and device pushes always use the interpreter: an IL2CPP player has 
 
 > **Working examples:** the `Method Reload Examples` sample ships in the separate
 > `com.unity.pipeline.samples` package — a minimal in-place reload and a reloadable Pong game.
-> For more information, refer to [Import the Pipeline samples](samples.md).
 
 ## Tagging a method
 
