@@ -1,14 +1,12 @@
 ---
 name: unity-pipeline
-description: Drives a running Unity Editor or dev Player through the com.unity.pipeline package to compile, run tests, run C#, method-reload code, enter Play Mode and capture screenshots. Use when asked to drive, test, debug or inspect a live Editor or Player.
+description: Drives a running Unity Editor through the com.unity.pipeline package to compile, run tests, enter Play Mode and capture screenshots. Use when asked to drive, test, debug or inspect a live Editor.
 ---
 
 # Unity Pipeline (agent control)
 
-Invoke commands with `unity command <group> <name> [args]` (`unity cmd` is the same). Two servers
-exist: **Editor** (`7800-7849`, starts with the Editor) and **Runtime** (`7900-7949`, only in a dev
-Player build; add `--runtime <process name>`). `console write`, `runtime set_time_scale` and
-`runtime status` exist only on the Runtime server: they fail against an Editor.
+Invoke commands with `unity command <group> <name> [args]` (`unity cmd` is the same). Each
+Editor runs one server on `7800-7849`, which starts with the Editor.
 
 ## Before you start
 
@@ -95,8 +93,7 @@ On 6000.5+ `editor.playmode start` refuses while a scenario is active.
 
 **A command that hangs usually means a modal dialog is open.** `unity command editor status` answers
 even then; `status: "blocked_by_dialog"` means stop retrying and tell the user what the dialog says
-(`dialog.title`, `message`, `buttons`). Press a button yourself only where this skill names it
-(section 9), with `unity command editor dialog answer <id> <button>`.
+(`dialog.title`, `message`, `buttons`). Don't press a button yourself.
 
 ## 3. Discover commands, don't guess
 
@@ -108,7 +105,7 @@ unity command --query <term>   # search names, descriptions and tags
 
 This skill covers only the core loop. Scenes, GameObjects, assets, prefabs, animation, builds,
 packages, settings and the rest each have a group: list it before using it, and look for a command
-before writing a `script eval`. Add `--result-only` to print only the command's result.
+before writing one (section 7). Add `--result-only` to print only the command's result.
 
 `unity command <group> <name> --help` prints the generic usage, not that command's flags: read them
 from `unity command <group>`.
@@ -151,8 +148,8 @@ packages or defines), until the Editor is ready again. Otherwise it returns at o
 | A compile, an asynchronous test run, a build | `--wait` on `script recompile`, `test run --async-tests true`, `build run` |
 | An operation started without `--wait` | Pipe its JSON result to `unity wait operation` |
 | The Editor to serve commands again after a domain reload | `unity wait ready` |
-| A value in the running game or the Editor | `job wait`, or `await Wait.Until(...)` in `script eval` |
-| A long EditMode run or eval | `--detach`, then `unity job wait <job-id>` |
+| A value in the running game or the Editor | `job wait` |
+| A long EditMode run | `--detach`, then `unity job wait <job-id>` |
 | An Editor that is starting | `unity status --until-ready` |
 
 ```bash
@@ -183,90 +180,24 @@ unity command console get --level error --since <cursor> --since-session <sessio
 ```
 
 `job batch` takes `--dry-run true` to validate and `--result-fields` to trim results. It refuses
-`script recompile`, `script eval`, `script run`, `test run` and the play mode commands. By default
-it is transactional, and then it also refuses any command that isn't read-only or declared
-`Revertible`, such as asset, file and settings writes: pass `--transactional false` for those.
+`script recompile`, `test run` and the play mode commands. By default it is transactional, and then
+it also refuses any command that isn't read-only or declared `Revertible`, such as asset, file and
+settings writes: pass `--transactional false` for those.
 
 Always give a `capture` command `--output-path`: without it the image comes back inline as base64.
 
 ## 7. Running C# in the Editor
 
-Use a command when one exists. Otherwise:
+Use a command when one exists. Otherwise write a project command: a static method in an Editor
+assembly tagged `[CliGroupCommand(Group, "description", Effect = CommandEffect.ReadOnly)]` (declare
+the `Effect`; a command that changes things isn't `ReadOnly`). It is callable as
+`unity command <group> <name>` after the next recompile, with argument parsing, `--format json` and
+exit codes for free. Refer to `creating-commands.md`.
 
-```bash
-unity command script eval "return UnityEngine.Time.timeScale;"       # a line or two
-unity command script eval --file AgentScripts/Scratch.cs              # a script file
-unity command script run --file AgentScripts/Build.cs --entry Build.All   # a named static method
-```
-
-- **Code goes in files, outside `Assets/`**, so writing it triggers no import or domain reload. Never
-  send multi-line escaped C# on the command line. Paths resolve from the project root.
-- **Build players with `unity command build run --confirm true --wait`**, not
-  `BuildPipeline.BuildPlayer` in a script, which stops on Unity's save prompt when a scene is unsaved.
-  `--wait` returns the final `build status` and exits non-zero when the build fails; no polling.
-- `--dry-run true` compiles without running. `--auto-import` adds missing `using` lines.
-- A failed eval exits 6 with an `errorCode`: `COMPILATION_ERROR`, `RUNTIME_EXCEPTION`, `TIMEOUT` or
-  `INVALID_COMMAND_ARGS`.
-- **The same eval written three times becomes a project command**: a static method in an Editor
-  assembly tagged `[CliGroupCommand(Group, "description", Effect = CommandEffect.ReadOnly)]`
-  (declare the `Effect`; a command that changes things isn't `ReadOnly`), callable as
-  `unity command <group> <name>` after the next recompile, with argument parsing, `--format json`
-  and exit codes for free. Refer to `creating-commands.md`.
-
-## 8. Changing code in a running game
-
-`[MethodReload]` swaps a method's body in the running game, with no domain reload:
-
-1. Tag the method `[MethodReload]` and recompile **before** entering Play Mode. The hook is compiled
-   in, so tagging a method while the game runs does nothing: exit Play Mode, recompile, enter again.
-2. Edit the body on disk, then apply it; add `--pdb` so breakpoints bind:
-   ```bash
-   unity command script.methodreload reload Assets/Spinner.cs --pdb
-   ```
-
-`reload` runs on Mono only: Editor Play Mode and Mono dev builds. For an IL2CPP player use
-`script.methodreload reload_player`; `reload_editor` tries the same interpreter in the Editor first.
-Play Mode needs **Project Settings > Pipeline > Runtime > Enable in Development & Profiled Builds**.
-With `reload` the body can only use public members of its type; the interpreter commands reach any member.
-`reload_player` needs a Development Build made with `--options '["Development","ConnectWithProfiler"]'`.
-
-## 9. Input for play-testing
-
-`runtime simulate_key` and `runtime simulate_pointer` press keys and the pointer in the running
-game by writing Input System state. Pipeline can't drive the legacy Input Manager
-(`UnityEngine.Input`), and never will: gameplay that reads it can't be play-tested from the CLI. So:
-
-- Write gameplay input against the Input System (`Keyboard.current`, `Mouse.current`, Input
-  Actions), not `Input.GetKey` or `Input.GetAxis`.
-- Keep the `com.unity.inputsystem` package, and **Project Settings > Player > Active Input
-  Handling** on **Input System Package** or **Both**, never **Input Manager**.
-
-`simulate_pointer` positions are Game view pixels from the bottom-left. `capture game_view` reports
-that size as `gameViewWidth` × `gameViewHeight`. The result's `Hits` lists what is under the
-position, and `Hits[0]` is what receives the event (`runtime.md` has the one exception); a `click`
-on nothing warns on stderr.
-
-Where the package is missing or Active Input Handling excludes it, both commands exit 6 and the
-error says what to change; while the Input System's prompt (step 2) is open, they exit 18 instead.
-To fix it:
-
-1. If the package is missing, add it. The prompt in step 2 opens a few seconds after the domain
-   reload that follows:
-   `unity command package add --name com.unity.inputsystem --confirm true --wait true`
-2. Once per Editor session, the Input System asks "Input System native platform backend not
-   enabled". It opens only once the Editor updates, so it needs auto tick on (section 2). Its
-   enable button (**Enable and Restart**; **Enable & Restart** in Input System 1.x) turns it on
-   beside the Input Manager (**Both**) and restarts the Editor. `Input` code still compiles, but
-   simulated input doesn't reach it: move the gameplay you play-test to the Input System.
-   ```bash
-   unity command editor dialog            # id and buttons; none listed: auto tick on, look again
-   unity command editor dialog answer <id> "Enable and Restart"
-   unity status --until-ready
-   unity command editor set_auto_tick --enabled true              # the restart turned it off
-   ```
-3. Still no prompt a few seconds after the Editor is ready with auto tick on (already answered this
-   session, or `editor dialog` is an unknown command): ask the user to set Active Input Handling to
-   **Both**, which restarts the Editor.
+**Build players with `unity command build run --confirm true --wait`**, not
+`BuildPipeline.BuildPlayer` in a command of your own, which stops on Unity's save prompt when a scene
+is unsaved. `--wait` returns the final `build status` and exits non-zero when the build fails; no
+polling.
 
 ## Final checks
 
@@ -288,32 +219,26 @@ End with a short report to the user:
 
 - What you changed, by file, and the commands that verified it (test results, console status).
 - Side effects: auto tick left on when it was off before (refer to section 2), Play Mode still
-  running, files written outside `Assets/` (such as `AgentScripts/` or screenshots).
+  running, files written outside `Assets/` (such as screenshots).
 - Anything the user must do or decide next, such as a failure you could not fix or a dialog only
   they can dismiss.
 
 ## Topic map
 
-The Pipeline package ships its documentation in its `Documentation~` folder. For a registry install
-that is `<project>/Library/PackageCache/com.unity.pipeline@*/Documentation~/`; the same pages are
-published at `https://docs.unity3d.com/Packages/com.unity.pipeline@<VERSION>/`. Only read what you need.
-
-Prefer the local copy: it matches the installed package. For the live pages, fetch the exact URL
-rather than searching; `<VERSION>` is the major.minor of `com.unity.pipeline` in
-`Packages/packages-lock.json`, e.g. `@1.0`.
+The Pipeline package ships its documentation in its `Documentation~` folder. For a registry or Git
+install that is `<project>/Library/PackageCache/com.unity.pipeline@*/Documentation~/`. Only read what
+you need. Don't use the pages published at docs.unity3d.com: they also describe features that this
+package doesn't have.
 
 | Topic | Page |
 |-------|------|
-| Connecting to an Editor or Player, ports, `--project-path` | `connectivity.md` |
-| `editor status`, `editor set_auto_tick`, Run In Background, modal dialogs | `commands/editor-lifecycle-and-observability.md` |
-| `script recompile`, `script eval`, `script run` | `commands/scripts.md` |
+| Connecting to an Editor, ports, `--project-path` | `connectivity.md` |
+| `editor status`, `editor set_auto_tick`, Run In Background, modal dialogs, `console get` / `console status` | `commands/editor-lifecycle-and-observability.md` |
+| Creating and attaching scripts, `script recompile` | `commands/scripts.md` |
 | Compiling and running tests | `commands/build-and-compilation.md` |
 | `job wait`, waiting across a domain reload | `commands/wait.md` |
 | `job batch` | `commands/batch.md` |
-| `console get` / `console status`, Runtime commands, simulated input | `commands/runtime.md` |
 | Screen capture | `commands/capture.md` |
 | Writing a command for the project | `creating-commands.md` |
-| Changing code in a running game (`[MethodReload]`) | `method-reload.md` |
 | Play Mode scenarios, virtual players, clones | `commands/multiplayer-play-mode.md` |
 | Multiplayer roles | `commands/multiplayer-roles.md` |
-| Dev Player and Runtime server setup | `runtime-setup.md` |

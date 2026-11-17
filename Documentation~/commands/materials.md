@@ -66,4 +66,3 @@ Introspect a shader's declared property list (name, description, type Color|Vect
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

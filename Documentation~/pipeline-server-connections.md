@@ -3,9 +3,9 @@ uid: pipeline-server-connections
 ---
 # Pipeline server connections
 
-Understand how a client finds a running Editor or Player, and how the Pipeline server accepts connections only from clients on the same machine.
+Understand how a client finds a running Editor, and how the Pipeline server accepts connections only from clients on the same machine.
 
-A client connects to a running Unity Editor or development Player through the instance's own Pipeline server, a local HTTP server. A Player has a Pipeline server only when you build it with the Pipeline runtime server enabled.
+A client connects to a running Unity Editor through the instance's own Pipeline server, a local HTTP server.
 
 A client finds a server through the descriptor file that the server writes to disk. The file holds the server's port, an authentication token, and the optional features the server supports. Each server takes its port from a fixed range. Each Multiplayer Play Mode clone runs its own server and writes its own descriptor file.
 
@@ -17,11 +17,7 @@ For the steps to connect your own client, refer to [Connect your own client to t
 
 The descriptor file, also called the port descriptor file, is the only way a client discovers a server. Servers don't broadcast their presence. Each server writes a small JSON file to a known location, and a client reads the file to get the port and token before it sends its first request.
 
-The Editor writes its descriptor file to `Library/Pipeline/.unity-pipeline-port` in the project folder. The file is in the `Library` folder, which projects normally exclude from version control. A Player writes `.unity-pipeline-runtime-port` to a location that depends on the platform:
-
-- Windows and Linux: Beside the executable, for example `C:\Builds\MyGame\.unity-pipeline-runtime-port`.
-- macOS: At the root of the `.app` bundle, for example `MyGame.app/.unity-pipeline-runtime-port`, because `Application.dataPath` is `<Game>.app/Contents`. As a result, `unity command --runtime-path` takes the `.app` bundle path on macOS. For more information, refer to [Introduction to the runtime Pipeline](runtime-setup.md).
-- Android: In `Application.persistentDataPath`, because `Application.dataPath` points inside the read-only APK install folder.
+The Editor writes its descriptor file to `Library/Pipeline/.unity-pipeline-port` in the project folder. The file is in the `Library` folder, which projects normally exclude from version control.
 
 The file exists while at least one endpoint is registered. The instance writes the file when its first server starts, rewrites it whenever its endpoints change, and deletes it when its last server stops and when it quits. Every 15 seconds, it also refreshes the file's heartbeat, a timestamp that shows the server is still running. A file whose heartbeat is more than 60 seconds old belongs to an instance that has stopped.
 
@@ -31,7 +27,7 @@ The file contains the authentication token, so only the current user can read it
 
 Servers that tests start don't write a descriptor file, because each test already knows its server's port. For more information, refer to [Tests architecture](testing.md).
 
-For the fields of each descriptor file, refer to [Descriptor file reference](descriptor-file-reference.md).
+For the fields of the descriptor file, refer to [Descriptor file reference](descriptor-file-reference.md).
 
 ### Descriptors for Multiplayer Play Mode clones
 
@@ -49,12 +45,11 @@ For information on how to list the running instances and send commands to a clon
 
 ## Port ranges
 
-Each server takes the first free port in a fixed range. The range depends on the instance type, and on whether a test started the server:
+Each server takes the first free port in a fixed range. The range depends on whether a test started the server:
 
 | **Instance** | **Ports** | **Ports for servers that tests start** |
 | :--- | :--- | :--- |
 | Editor | 7800 to 7849 | 7850 to 7899 |
-| Player | 7900 to 7949 | 7950 to 7999 |
 
 If no port in the range is free, the server doesn't start. It reports `No available ports in range`.
 
@@ -64,7 +59,7 @@ The Editor server's port and HTTP availability depend on two settings in **Proje
 
 ## Loopback-only address
 
-The server listens only on the IPv4 loopback address, `127.0.0.1`, so other machines on the network can't reach it. This restriction matters because `/api/exec` runs arbitrary code.
+The server listens only on the IPv4 loopback address, `127.0.0.1`, so other machines on the network can't reach it. This restriction matters because `/api/exec` runs commands that can change the project.
 
 The server listens on the address itself rather than on a host name such as `localhost`. A host name depends on a DNS lookup. If the lookup fails, the server could listen on every network interface.
 
@@ -87,7 +82,7 @@ With **Allow Browser Clients** enabled, a sandboxed browser frame can also use `
 
 Every request carries a bearer token in its `Authorization` header. The token is a random 256-bit value, encoded in base64, that the server creates when it starts. The server publishes the token in the descriptor file's `evalToken` field.
 
-In the Editor, the token survives domain reloads, such as script recompiles and entering Play mode. As a result, long-lived clients such as MCP sessions and IDE integrations keep working across reloads. The Editor creates a new token when it restarts, or when its token is explicitly rotated. A Player creates a new token each time it starts.
+In the Editor, the token survives domain reloads, such as script recompiles and entering Play mode. As a result, long-lived clients such as MCP sessions and IDE integrations keep working across reloads. The Editor creates a new token when it restarts, or when its token is explicitly rotated.
 
 The server rewrites the descriptor file with the current token on every heartbeat. After a rotation, the descriptor file has the new token within 15 seconds.
 
@@ -109,4 +104,3 @@ For the capabilities a server can advertise, refer to [Descriptor file reference
 - [Connect to Unity from the command line](connect-to-unity.md)
 - [Descriptor file reference](descriptor-file-reference.md)
 - [Pipeline server endpoints reference](server-endpoints-reference.md)
-- [Introduction to the runtime Pipeline](runtime-setup.md)

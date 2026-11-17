@@ -13,7 +13,7 @@ into an editor-only build:
 | Commit | Purpose |
 |--------|---------|
 | `[cleanup] Remove the samples page and internal package links` | Delete `Documentation~/samples.md`; drop `repository` and `relatedPackages` from `package.json`. |
-| `[removal] Remove all runtime logic, Roslyn, method reload, and code eval` | Delete everything that needs Roslyn or the IL interpreter (method reload, `script eval`, `script run`, eval telemetry), Player support and Scene Preview, and fold every runtime assembly into `Unity.Pipeline.Editor`. |
+| `[removal] Remove all runtime logic, Roslyn, method reload, and code eval` | Delete everything that needs Roslyn or the IL interpreter (method reload, `script eval`, `script run`, eval telemetry), Player support and Scene Preview, and fold every runtime assembly except `Unity.Pipeline.Attributes` into `Unity.Pipeline.Editor`. |
 
 A rebase is not a mechanical replay. Upstream keeps adding features in the categories these
 commits delete, so **each commit has to be re-applied to whatever the new release contains**,
@@ -105,9 +105,10 @@ Move everything left under `Runtime/` to the same path under `Editor/`, with eac
 except `Runtime/Commands/ConsoleCommand.cs` (to `Editor/Console/`, namespace
 `Unity.Pipeline.Console`), and `VisualElementCaptureSupport.cs` and `ScreenSpace.cs` (to
 `Editor/Commands/Capture/`, namespace `Unity.Pipeline.Editor.Commands.Capture`). Where a folder
-exists on both sides, keep `Editor/`'s folder `.meta`. Delete both `AssemblyInfo.cs` files and
-both runtime asmdefs: the editor assembly already grants test access (in
-`PipelineTransactionLog.cs`).
+exists on both sides, keep `Editor/`'s folder `.meta`. Delete `Runtime/AssemblyInfo.cs` and
+`Runtime/Unity.Pipeline.asmdef`: the editor assembly already grants test access (in
+`PipelineTransactionLog.cs`). Keep the asmdef and `AssemblyInfo.cs` in `Attributes/`, with
+`includePlatforms` set to `Editor`.
 
 Moved code carries `#if UNITY_EDITOR ... #else <player branch>` blocks. Resolve them as if
 `UNITY_EDITOR` were always defined; the helper keeps the live branch, drops dead ones and
@@ -118,9 +119,9 @@ simplifies compound conditions, and stops on anything it cannot simplify. It doe
 python .claude/skills/rebase-onto-upstream/resolve_editor_ifs.py <moved .cs files>
 ```
 
-`CommandRegistry.PackageAssemblyNames` ends as `Unity.Pipeline.Editor` and the optional
-`Unity.Pipeline.Editor.Previews.Gltf`, and `Editor/Unity.Pipeline.Editor.asmdef` with
-`"references": []`. Upstream's `Unity.Nuget.Newtonsoft-Json` entry is not worth keeping: that
+`CommandRegistry.PackageAssemblyNames` ends as `Unity.Pipeline.Attributes`, `Unity.Pipeline.Editor`
+and the optional `Unity.Pipeline.Editor.Previews.Gltf`, and `Editor/Unity.Pipeline.Editor.asmdef`
+references only `Unity.Pipeline.Attributes`. Upstream's `Unity.Nuget.Newtonsoft-Json` entry is not worth keeping: that
 package ships a plain precompiled DLL with no asmdef, so `overrideReferences: false` already
 pulls Newtonsoft in and the by-name reference resolves to nothing, which Unity accepts in silence.
 
@@ -131,7 +132,7 @@ pulls Newtonsoft in and the by-name reference resolves to nothing, which Unity a
 grep -rn --include=*.cs -lE 'MethodReload|CodeReload|IlInterpreter|EvalUsage|EvalResponse|EvalAnalytics|Roslyn|PushEnvelope|PushSign|PushVerif|RuntimePipeline|Unity\.Pipeline\.Config|Microsoft\.CodeAnalysis|RunScript|EvalTelemetry|FrameStatsSampler|ScenePreview|ContentArchive|PipelineBuildSymbols' .
 
 # Assembly references to assemblies that no longer exist.
-grep -rn 'IlInterpreter\|CodeGen\|Mono.Cecil\|CodeAnalysis\|Pipeline.Attributes\|ScenePreview' --include=*.asmdef --include=*.json .
+grep -rn 'IlInterpreter\|CodeGen\|Mono.Cecil\|CodeAnalysis\|ScenePreview' --include=*.asmdef --include=*.json .
 
 # Prose about removed features, in code and docs.
 grep -rn -i -E '\beval\b|script run|method.?reload|roslyn|interpreter|arbitrary code|evaluate code|runtime server|in a player' --include=*.cs --include=*.md .
@@ -175,7 +176,8 @@ JSON
 ```
 
 Exit 0 and no `error CS` in the log means every assembly built. Check
-`Library/ScriptAssemblies` too: after the removal commit it holds `Unity.Pipeline.Editor.dll` alone.
+`Library/ScriptAssemblies` too: after the removal commit it holds only `Unity.Pipeline.Editor.dll` and
+`Unity.Pipeline.Attributes.dll`.
 
 Code behind a version define is skipped without the package it needs, so compile a second project
 that also has `com.unity.test-framework`, `com.unity.cloud.gltfast`, `com.unity.multiplayer.playmode`
@@ -196,6 +198,6 @@ git rebase --onto fixup <commit> <fork-branch>
 
 ## Consumers
 
-The fork has no `Unity.Pipeline` or `Unity.Pipeline.Attributes` assembly. A project with an
-asmdef referencing either reports `CliGroupCommand`/`CliArg` as unresolved. The fix is on the
-consumer side: reference `"Unity.Pipeline.Editor"` and make the assembly Editor-only.
+The fork has no `Unity.Pipeline` assembly, and `Unity.Pipeline.Attributes` is Editor-only. An
+asmdef that declares commands references `"Unity.Pipeline.Attributes"` and must be Editor-only.
+Keep that assembly name: URP's own `Unity.RenderPipelines.Core.Editor.CLI` references it from Unity 6.7 on.

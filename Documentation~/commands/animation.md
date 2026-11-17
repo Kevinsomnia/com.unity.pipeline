@@ -207,4 +207,3 @@ Read a TimelineAsset's structure: frame rate, duration, and its tracks with thei
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

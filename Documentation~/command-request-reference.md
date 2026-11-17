@@ -15,10 +15,10 @@ The following table describes the fields of a `POST /api/exec` request body. Eac
 
 | **Field** | **Type** | **Description** |
 | :--- | :--- | :--- |
-| `command` | String | Structured format. The command's full name, `<group> <name>`, such as `script.methodreload reload`. The server also accepts the other names in [Command name resolution](#command-name-resolution). |
+| `command` | String | Structured format. The command's full name, `<group> <name>`, such as `asset read_text`. The server also accepts the other names in [Command name resolution](#command-name-resolution). |
 | `parameters` | Object | Structured format only. The command's parameters. Each key must match a parameter name exactly as the command's schema spells it. For more information, refer to [Structured parameters](#structured-parameters). |
-| `argv` | Array of strings | Raw format. The command line as tokens that are already split, such as `["script", "eval", "return 2+2;"]`. The server binds the tokens to the command's parameters directly. |
-| `commandLine` | String | Raw format. The command line as one string, such as `script.methodreload reload Assets/A.cs`. The server splits the string into tokens, then binds them. For more information, refer to [Quotes and escape characters](#quotes-and-escape-characters). |
+| `argv` | Array of strings | Raw format. The command line as tokens that are already split, such as `["asset", "read_text", "Assets/Notes.txt"]`. The server binds the tokens to the command's parameters directly. |
+| `commandLine` | String | Raw format. The command line as one string, such as `asset read_text Assets/Notes.txt`. The server splits the string into tokens, then binds them. For more information, refer to [Quotes and escape characters](#quotes-and-escape-characters). |
 | `timeout` | Number | The request's timeout, in milliseconds. For more information, refer to [Set a request timeout](manage-long-running-commands.md#set-a-request-timeout). |
 | `job` | Boolean | `true` runs the command as a detached job. For more information, refer to [Run a command as a detached job](manage-long-running-commands.md#run-a-command-as-a-detached-job). |
 | `verbose` | Boolean | `true` adds the reply's metadata fields, such as `command` and `executedAt`. For more information, refer to [Command results reference](command-results-reference.md#request-options). |
@@ -28,9 +28,9 @@ The request can also carry fields that describe the client. For more information
 The following examples run commands in each format:
 
 ```jsonc
-{"command": "script.methodreload reload", "parameters": {"filename": "Assets/A.cs"}}  // Structured
-{"commandLine": "script.methodreload reload Assets/A.cs"}                         // Raw, as one string
-{"argv": ["script", "eval", "return 2+2;"]}                                     // Raw, as tokens
+{"command": "asset read_text", "parameters": {"path": "Assets/Notes.txt"}}  // Structured
+{"commandLine": "asset read_text Assets/Notes.txt"}                         // Raw, as one string
+{"argv": ["asset", "read_text", "Assets/Notes.txt"]}                        // Raw, as tokens
 ```
 
 The server rejects a request that uses more than one format, or that sends `parameters` with `commandLine` or `argv`, rather than ignoring the extra field. Ignoring it would make a request whose payload the server discarded look the same as a request that sent no payload.
@@ -45,7 +45,7 @@ Every request has one timeout. If the request doesn't set `timeout`, it uses the
 
 | **Command** | **Default timeout** |
 | :--- | :--- |
-| A command with its own `timeout` parameter | The default of that parameter, such as 600 seconds for `test run` or 30 seconds for `script eval`. |
+| A command with its own `timeout` parameter | The default of that parameter, such as 600 seconds for `test run` or 60 seconds for `job batch`. |
 | Any other command | 60 seconds. |
 
 The timeout includes any time the request waits in the queue behind other commands.
@@ -59,7 +59,7 @@ The following table describes what happens when the timeout runs out:
 | The command is running. | The server returns a `504` response with `errorCode` set to `TIMEOUT`. The command might still be running, because the server can't stop a command from outside. |
 | The request is waiting in the queue. | The server returns the same `504` response, and the command never runs. |
 | A modal dialog is open. | `errorDetails` starts with "The Editor is waiting for user input" and names the dialog. The response also has a `dialogs` array that lists the dialog. For more information, refer to [Modal dialogs](editor-readiness.md#modal-dialogs). |
-| The command reports its own timeout, such as `job wait`, `job batch`, `test run`, or `script run`. | The command stops 2 seconds early, or 10% of the timeout early, whichever is less. The client gets the command's own result instead of the server's `504` response. |
+| The command reports its own timeout, such as `job wait`, `job batch`, or `test run`. | The command stops 2 seconds early, or 10% of the timeout early, whichever is less. The client gets the command's own result instead of the server's `504` response. |
 
 ### Structured parameters
 
@@ -67,7 +67,7 @@ Every key in `parameters` must match one of the command's parameters, spelled ex
 
 The same rule applies inside a structured argument, such as `settings` or `on-met`. A key that the object doesn't declare, at any depth, refuses the request with an error that names the key, and the closest key when there is one, such as `unknown key 'fixedDeltaTime'. Did you mean 'fixed-delta-time'?`.
 
-The server accepts one key that no command declares: `token`. The `unity` CLI adds it to the parameters of some commands, such as its MCP tools for `script eval`, `test run`, and `script recompile`. The server drops it without effect. Authenticate with the `Authorization` header instead.
+The server accepts one key that no command declares: `token`. The `unity` CLI adds it to the parameters of some commands, such as its MCP tools for `test run` and `script recompile`. The server drops it without effect. Authenticate with the `Authorization` header instead.
 
 ## Command name resolution
 
@@ -76,7 +76,7 @@ The server reads the first tokens of `argv` or `commandLine` in the following or
 1. The first token is a group and the second token is a command in that group. The server runs that command, and binds the rest of the tokens as its arguments.
 1. The first token is the name of a command in the `global` group, which holds the commands declared with `[CliCommand(name, description)]`. For example, `unity command bake_lighting --scene Main` runs `global bake_lighting`.
 1. The first token is the command's one-word name, which joins the group and the name with a dot, `<group>.<name>`. The server binds the rest of the tokens as its arguments.
-1. The first token is the name of exactly one command, in any group, and isn't itself a group. The server binds the rest of the tokens as its arguments. For example, `unity command eval "return 2+2;"` runs `script eval`.
+1. The first token is the name of exactly one command, in any group, and isn't itself a group. The server binds the rest of the tokens as its arguments. For example, `unity command read_text Assets/Notes.txt` runs `asset read_text`.
 1. The first token is a group, with no tokens after it. The server lists the group. For more information, refer to [Group listings](#group-listings).
 1. Anything else gets a `Command Not Found` reply. For more information, refer to [When no command matches](#when-no-command-matches).
 
@@ -173,7 +173,7 @@ The server doesn't expand anything: `$VAR`, wildcards, `~`, comments, and operat
 
 These rules have the following consequences:
 
-- Single quotes pass double quotes through unchanged, which is the practical way to send `script eval 'obj.name = "x";'` or `job batch --operations '[{…}]'`.
+- Single quotes pass double quotes through unchanged, which is the practical way to send `job batch --operations '[{…}]'`.
 - Windows `CommandLineToArgvW` rules don't apply. `"a""b"` is `ab`, not `a"b`. Backslash as a path separator isn't a concern, because every path the API accepts is a Unity asset path with forward slashes.
 
 ## Argument syntax
@@ -238,7 +238,7 @@ The `argProblems` array reports every problem with the arguments, not only the f
 | `singleDash` | A `-x` token where a positional value goes. |
 | `duplicate` | The same `--key` more than once. |
 | `unknownName` | A parameter that doesn't exist. Carries `suggestion` when a parameter with a close name exists. |
-| `bareAssignment` | A `key=value` positional value whose `key` names the parameter that the value fills, which usually means a mistyped `--key value`. A `key` that names another parameter is a value: `script eval "timeout=5;"` binds `timeout=5;` to `code`. |
+| `bareAssignment` | A `key=value` positional value whose `key` names the parameter that the value fills, which usually means a mistyped `--key value`. A `key` that names another parameter is a value: `asset write_text Notes.txt "path=x"` binds `path=x` to `contents`. |
 | `excessPositional` | More positional values than free parameters. `capacity` is the number of parameters still free after the flags, `given` is the number of positional values, and `token` is the first value with no parameter. |
 | `positionalConflict` | A positional value for a parameter that a flag already set. Carries `name`, the parameter, and `token`. |
 | `typeMismatch` | A value that the parameter's type can't accept. Carries `expectedType`. |

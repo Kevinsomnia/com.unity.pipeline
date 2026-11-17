@@ -3,7 +3,7 @@ uid: connect-to-unity
 ---
 # Connect to Unity from the command line
 
-Connect the unity CLI to an open Unity Editor or a running development Player, so you can run Pipeline commands against it.
+Connect the unity CLI to an open Unity Editor, so you can run Pipeline commands against it.
 
 ## Prerequisites
 
@@ -64,32 +64,6 @@ unity command --project-path /path/to/project --instance "Player 2" editor statu
 
 With `--project-path`, the option chooses among the project's main Editor and its clones, which is the most common use of `--instance`. Without `--project-path`, and outside the project folder, the CLI searches every running Editor for the one you named. In Unity 6 (6000.x), that search scans every running process, which adds a second or more to every command, and the CLI warns about it on stderr. In Unity 7 and later, the Editors answer the search directly, so there's no scan.
 
-## Connect to a development Player
-
-The runtime server runs in a development Player build with the Pipeline server enabled. To build one, refer to [Run Pipeline in a development build](run-in-development-build.md).
-
-To connect to a running development Player, add one of these options to `unity command`:
-
-- `--runtime`: connect by the Player's process name, for example, `MyGame.exe`.
-- `--runtime-path`: connect by the Player's location. On Windows and Linux, use the folder that contains the executable. On macOS, use the `.app` bundle.
-
-Put the option after `command` and before the group:
-
-```bash
-# By Player process
-unity command --runtime MyGame.exe runtime status
-
-# By the Player's location
-# Windows: the folder that contains the .exe
-unity command --runtime-path "C:\Builds\MyGame" runtime status
-
-# macOS: the .app bundle
-unity command --runtime-path "/Users/me/Builds/MyGame.app" runtime status
-
-# Linux: the folder that contains the executable
-unity command --runtime-path "/home/me/Builds/MyGame" runtime status
-```
-
 ## Run a command
 
 To run a command, add its group and name to `unity command`:
@@ -130,29 +104,16 @@ The server writes its port to the Unity log when it starts. Use the log when you
 
 To find the server port in the Unity logs:
 
-1. Open the log file for the Editor or Player:
-    - Editor on Windows: `C:\Users\<user>\AppData\Local\Unity\Editor\Editor.log`
-    - Editor on macOS: `~/Library/Logs/Unity/Editor.log`
-    - Player on Windows: `C:\Users\<user>\AppData\LocalLow\<company>\<product>\Player.log`
-    - Player on macOS: `~/Library/Logs/<company>/<product>/Player.log`
-
-    `<company>` and `<product>` are the **Company Name** and **Product Name** in the project's Player settings.
+1. Open the Editor's log file:
+    - Windows: `C:\Users\<user>\AppData\Local\Unity\Editor\Editor.log`
+    - macOS: `~/Library/Logs/Unity/Editor.log`
 1. Search for the lines that start with `[Pipeline]`.
 1. Read the port from that line.
 
 The Editor logs a line like `[Pipeline] Pipeline started (HTTP port 7801, protocol transport port 51538)` each time its server starts, and `[Pipeline] Pipeline stopped` when it stops. These lines go to `Editor.log` only, not to the **Console** window.
 
-A Player logs its port and the location of its descriptor file when its server starts, and a line when it stops:
-
-```
-[Pipeline] Runtime server started on port 7901
-[Pipeline] Descriptor written to /path/to/MyGame/.unity-pipeline-runtime-port
-[Pipeline] Runtime server stopped
-```
-
 ## Additional resources
 
 - [Connectivity](connectivity.md)
 - [Format command output](format-command-output.md)
-- [Introduction to the runtime Pipeline](runtime-setup.md)
 - [Command reference](command-reference.md)

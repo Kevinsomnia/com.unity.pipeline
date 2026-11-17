@@ -98,15 +98,14 @@ To declare a command with `[CliCommand]`:
 
 ## Reference the right assembly
 
-The attributes and types you need to declare a command are in `Unity.Pipeline.Attributes`, which compiles in every build. The rest of the command API is in `Unity.Pipeline`, which compiles only in the Editor and in the builds you select for Unity Pipeline. For more information, refer to [Command API assemblies](command-attributes-reference.md#command-api-assemblies).
+The command attributes, `CommandContext`, `CommandEffect` and `ExitCode` are in `Unity.Pipeline.Attributes`. `IStructuredCommandInput` and `CommandRegistry` are in `Unity.Pipeline.Editor`. Both assemblies compile only in the Editor.
 
 To reference the right assembly:
 
-1. In the assembly definition that declares your commands, reference `Unity.Pipeline.Attributes`.
-1. If a command uses the rest of the command API, such as response models, `IStructuredCommandInput`, or `CommandRegistry`, also reference `Unity.Pipeline`.
-1. If an assembly that runs in a Player references `Unity.Pipeline`, give the assembly the same define constraints as `Unity.Pipeline`, so it compiles only in builds that include the pipeline. For the constraints, refer to [Introduction to the runtime Pipeline](runtime-setup.md).
+1. In the assembly definition that declares your commands, reference `Unity.Pipeline.Attributes`. Also reference `Unity.Pipeline.Editor` if you use its types.
+1. Make the assembly an Editor assembly, by setting `includePlatforms` to `["Editor"]`.
 
-An assembly that references only `Unity.Pipeline.Attributes` compiles in every build, including Player builds that don't include the pipeline, where the commands do nothing. Scripts that aren't in an assembly definition don't need any reference.
+Scripts in an `Editor` folder that aren't in an assembly definition don't need any reference.
 
 ## Additional resources
 

@@ -20,23 +20,23 @@ The following table lists the endpoints the server answers:
 | `GET` | `/api/dialog` | Returns the modal dialogs that are open in the Editor. For more information, refer to [Modal dialogs](editor-readiness.md#modal-dialogs). |
 | `GET` | `/api/commands` | Returns the commands the server can run. For more information, refer to [Command catalog reference](command-catalog-reference.md). |
 | `POST` | `/api/exec` | Runs a command. For more information, refer to [Command request reference](command-request-reference.md). |
-| `GET` | `/api/test-status` | Editor only. Returns the status of the latest asynchronous test run, with its `summary` and `results`, or a `status` of `no_tests` when no run is in progress. Unlike the [`test status`](commands/build-and-compilation.md#test-status) command, it takes no parameters and returns `200` even when tests failed. A Player answers `400`. |
+| `GET` | `/api/test-status` | Returns the status of the latest asynchronous test run, with its `summary` and `results`, or a `status` of `no_tests` when no run is in progress. Unlike the [`test status`](commands/build-and-compilation.md#test-status) command, it takes no parameters and returns `200` even when tests failed. |
 | `GET` | `/api/progress` | Returns the progress of the command that's running. For more information, refer to [Progress response fields](#progress-response-fields). |
 | `GET` | `/api/job?id=<jobId>` | Returns the state and result of a detached job. For more information, refer to [Job response fields](#job-response-fields). |
 | `POST` | `/api/job/cancel` | Cancels a detached job. The request body is `{"id": "<jobId>"}`. |
 
 ## Status response fields
 
-The following table describes the fields of the `GET /api/status` response. A Player's response leaves out the fields that this table describes as Editor only:
+The following table describes the fields of the `GET /api/status` response:
 
 | **Field** | **Type** | **Description** |
 | :--- | :--- | :--- |
-| `status` | String | Whether the server can run commands: `ready`, `settling`, `blocked_by_dialog`, or `error`. `settling` and `blocked_by_dialog` are Editor only. `error` means the server hasn't registered its endpoint for clients to find. For more information, refer to [Editor readiness for commands](editor-readiness.md). |
+| `status` | String | Whether the server can run commands: `ready`, `settling`, `blocked_by_dialog`, or `error`. `error` means the server hasn't registered its endpoint for clients to find. For more information, refer to [Editor readiness for commands](editor-readiness.md). |
 | `lastHeartbeat` | String | The time of the response, in UTC. |
 | `capabilities` | Array of strings | The optional features the server supports. For more information, refer to [Capabilities](descriptor-file-reference.md#capabilities). |
-| `dialog` | Object | Editor only. The first open modal dialog, present only when `status` is `blocked_by_dialog`. It has the same fields as an entry in the `dialogs` array of `GET /api/dialog`. For more information, refer to [Modal dialogs](editor-readiness.md#modal-dialogs). |
+| `dialog` | Object | The first open modal dialog, present only when `status` is `blocked_by_dialog`. It has the same fields as an entry in the `dialogs` array of `GET /api/dialog`. For more information, refer to [Modal dialogs](editor-readiness.md#modal-dialogs). |
 
-In Play mode, the Editor's response adds the following fields. In Edit mode, it leaves them out.
+In Play mode, the response adds the following fields. In Edit mode, it leaves them out.
 
 | **Field** | **Type** | **Description** |
 | :--- | :--- | :--- |

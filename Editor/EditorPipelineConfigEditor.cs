@@ -1,7 +1,4 @@
-using System.IO;
-using Unity.Pipeline.Editor.Previews;
 using UnityEditor;
-using UnityEditor.Build.Profile;
 using UnityEngine;
 
 namespace Unity.Pipeline.Editor
@@ -29,8 +26,6 @@ namespace Unity.Pipeline.Editor
         internal const string HttpEnabledLabel = "Enable";
         internal const string LogCommandsLabel = "Log commands";
         internal const string RunInBackgroundLabel = "Ensure editor runs in background in PlayMode";
-        internal const string RepushOnConnectLabel = "Re-push On Connect";
-        internal const string PreviewBuildProfileLabel = "Preview Build Profile";
 
         // EditorGUI's indent per indentLevel, which it doesn't expose.
         private const float IndentPerLevel = 15f;
@@ -48,7 +43,7 @@ namespace Unity.Pipeline.Editor
         private void ThrottledStatusRepaint()
         {
             var config = target as EditorPipelineConfig;
-            if (config == null || !(config.IsServerRunning || EditorMethodReloadWatcher.IsWatching))
+            if (config == null || !config.IsServerRunning)
                 return;
 
             double now = EditorApplication.timeSinceStartup;
@@ -101,8 +96,6 @@ namespace Unity.Pipeline.Editor
                     config.RestartServer();
             }
 
-            DrawMethodReloadWatchSection();
-            DrawScenePreviewSection();
             // Live status is kept current by ThrottledStatusRepaint — never Repaint() from here.
 
             EditorGUIUtility.labelWidth = previousLabelWidth;
@@ -135,8 +128,6 @@ namespace Unity.Pipeline.Editor
             Fit(HttpEnabledLabel, IndentPerLevel);
             Fit(LogCommandsLabel, 0f);
             Fit(RunInBackgroundLabel, 0f);
-            Fit(RepushOnConnectLabel, 0f);
-            Fit(PreviewBuildProfileLabel, 0f);
 
             // Keeps the field off the last character.
             return widest + 8f;
@@ -171,8 +162,7 @@ namespace Unity.Pipeline.Editor
             // Drawn explicitly, with its own GUIContent, rather than left to the loop above: the
             // field's name would nicify to "Run In Background In Play Mode", but the reviewed
             // setting name is "Ensure editor runs in background in PlayMode" — [InspectorName] only
-            // retitles enum values, not fields (same reason m_MethodReloadRepushOnConnect is
-            // hidden and drawn with its own GUIContent instead of the generic loop above).
+            // retitles enum values, not fields.
             EditorGUILayout.PropertyField(
                 serializedObject.FindProperty("m_RunInBackgroundInPlayMode"),
                 new GUIContent(RunInBackgroundLabel,
@@ -224,159 +214,5 @@ namespace Unity.Pipeline.Editor
             "m_WatchdogEnabled",
             "m_WatchdogIntervalSeconds",
         };
-
-        /// <summary>
-        /// Watch the project's Assets folder and re-apply affected [MethodReload] methods on every save,
-        /// driving <see cref="EditorMethodReloadWatcher"/>. Neither scope, target, nor backend is a
-        /// choice: the whole Assets tree is watched, each save goes to the connected player(s) if any,
-        /// else applies in-editor, and both paths run on the interpreter; a read-only row shows the
-        /// current target resolution. Config is locked while a watch is active.
-        /// </summary>
-        private void DrawMethodReloadWatchSection()
-        {
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Method Reload Interpreter Watch", EditorStyles.boldLabel);
-
-            bool watching = EditorMethodReloadWatcher.IsWatching;
-
-            serializedObject.Update();
-
-            // Not a picker: each save is pushed to the connected player(s) if any, else applied
-            // in-editor — resolved per save, so plugging in a device mid-watch reroutes the next save.
-            int connected = EditorMethodReloadWatcher.ConnectedPlayerCount;
-            using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.LabelField(
-                    new GUIContent("Target", "Resolved automatically at each file change: development player(s) if connected, otherwise the reload applies in this editor process. Both run on the interpreter."),
-                    new GUIContent(connected > 0
-                        ? $"Player — {connected} connected"
-                        : "In Editor — no player connected"));
-
-            // Outside the watching-locked scope: read at each player-connect event, so toggling it
-            // takes effect for the next connection even while a watch is active.
-            EditorGUILayout.PropertyField(
-                serializedObject.FindProperty("m_MethodReloadRepushOnConnect"),
-                new GUIContent(RepushOnConnectLabel,
-                    "Re-push the watched method-reload state to any player that connects while the watch " +
-                    "is active. A restarted player boots the original build without previously pushed " +
-                    "overrides; this catches it up immediately instead of waiting for the next save."));
-
-            serializedObject.ApplyModifiedPropertiesWithoutUndo();
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                using (new EditorGUI.DisabledScope(watching))
-                {
-                    // The UI always watches the whole Assets tree; StartWatch itself accepts any
-                    // file or folder for CLI/API callers.
-                    if (GUILayout.Button("Start Watching"))
-                        EditorMethodReloadWatcher.StartWatch(Path.GetFullPath(Application.dataPath),
-                            isFolder: true);
-                }
-                using (new EditorGUI.DisabledScope(!watching))
-                {
-                    if (GUILayout.Button("Stop Watching"))
-                        EditorMethodReloadWatcher.StopWatch();
-                }
-            }
-
-            if (watching)
-                EditorGUILayout.HelpBox(
-                    "Asset auto-refresh is disabled while watching, so saved scripts method-reload instead of " +
-                    "triggering a domain reload. New or changed assets won't import until you refresh manually " +
-                    "(Cmd/Ctrl+R); Stop Watching restores your auto-refresh setting.",
-                    MessageType.Warning);
-
-            using (new EditorGUI.DisabledScope(true))
-            {
-                // Read WatchPath once: it goes null the instant the watch stops (domain reload / StopWatch),
-                // which can race the `watching` captured at the top of this method — guard against null here.
-                var watchPath = EditorMethodReloadWatcher.WatchPath;
-                // The live Target row above shows where saves currently go; this line covers what is watched.
-                string status = watching && !string.IsNullOrEmpty(watchPath)
-                    ? $"{(EditorMethodReloadWatcher.IsFolder ? "folder" : "file")} · {Path.GetFileName(watchPath.TrimEnd('/', '\\'))}"
-                    : "idle";
-                EditorGUILayout.LabelField("Watching", status);
-
-                if (watching)
-                {
-                    // Liveness: saves applying while the event count stays flat means the OS file
-                    // watcher is dead and the reconcile poll is carrying the watch.
-                    EditorGUILayout.LabelField("Watcher Events",
-                        $"{EditorMethodReloadWatcher.FsEventCount}{Ago(EditorMethodReloadWatcher.LastFsEventUtc)}");
-                    EditorGUILayout.LabelField("Last Apply",
-                        EditorMethodReloadWatcher.LastApplyFile is string f
-                            ? $"{f}{Ago(EditorMethodReloadWatcher.LastApplyUtc)}"
-                            : "none yet");
-                }
-            }
-        }
-
-        /// <summary>
-        /// The Scene Preview settings asset: the build profile previews are built against and the
-        /// assemblies a preview may contain. Imports depend on the asset, so changing it rebuilds previews
-        /// already produced.
-        /// </summary>
-        private void DrawScenePreviewSection()
-        {
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Scene Preview", EditorStyles.boldLabel);
-
-            var profilePath = ScenePreviewSettings.ConfiguredBuildProfilePath;
-            var profile = string.IsNullOrEmpty(profilePath) ? null : AssetDatabase.LoadAssetAtPath<BuildProfile>(profilePath);
-
-            EditorGUI.BeginChangeCheck();
-            var picked = (BuildProfile)EditorGUILayout.ObjectField(
-                new GUIContent(PreviewBuildProfileLabel,
-                    "The build profile the preview player is built from. Previews are built for its platform, and its " +
-                    "scenes decide the lighting and fog modes they are stripped for. Empty: the active build profile."),
-                profile, typeof(BuildProfile), false);
-            if (EditorGUI.EndChangeCheck())
-                ScenePreviewSettings.SetBuildProfilePath(picked != null ? AssetDatabase.GetAssetPath(picked) : string.Empty);
-
-            if (profile == null)
-                EditorGUILayout.HelpBox("Not set: previews are built against the active build profile.", MessageType.Info);
-            else if (!ScenePreviewSettings.HasScriptingDefine(profile))
-            {
-                EditorGUILayout.HelpBox($"The preview build profile does not define {ScenePreviewSettings.ScriptingDefine}, " +
-                    "so its players cannot load previews and its builds fail.", MessageType.Warning);
-                if (GUILayout.Button($"Add {ScenePreviewSettings.ScriptingDefine} to the Profile"))
-                {
-                    ScenePreviewSettings.AddScriptingDefine(profile);
-                    AssetDatabase.SaveAssetIfDirty(profile);
-                }
-            }
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button(new GUIContent("Create Preview Build Profile",
-                        "Create a build profile for the active platform whose only scene is the open scene.")))
-                {
-                    var created = PreviewBuildProfileSetup.CreateForActiveScene();
-                    if (!string.IsNullOrEmpty(created))
-                        ScenePreviewSettings.SetBuildProfilePath(created);
-                }
-
-                if (GUILayout.Button(new GUIContent("Generate Preview Assemblies",
-                        "List the engine and render pipeline assemblies a preview may contain, so the preview " +
-                        "player keeps them and previews never reference a type it stripped.")))
-                    PreviewLinkXml.Generate();
-            }
-
-            var assemblyCount = ScenePreviewSettings.PreservedAssemblies.Count;
-            using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.LabelField("Settings Asset", File.Exists(ScenePreviewSettings.AssetPath)
-                    ? $"{ScenePreviewSettings.AssetPath} ({(assemblyCount > 0 ? $"{assemblyCount} preview assemblies" : "no preview assemblies: no filtering")})"
-                    : "not created");
-        }
-
-        private static string Ago(System.DateTime? utc)
-        {
-            if (utc == null) return "";
-            var s = (System.DateTime.UtcNow - utc.Value).TotalSeconds;
-            return s < 1 ? " · just now"
-                : s < 120 ? $" · {s:0}s ago"
-                : s < 7200 ? $" · {s / 60:0}m ago"
-                : $" · {s / 3600:0}h ago";
-        }
     }
 }

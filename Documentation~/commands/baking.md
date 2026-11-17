@@ -157,4 +157,3 @@ Clear baked occlusion-culling data for the open scene(s). Destructive: requires 
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

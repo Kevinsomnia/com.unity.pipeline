@@ -54,12 +54,12 @@
     {
       "id": 4,
       "name": "job-batch-refusals",
-      "prompt": "To save round trips I want one `unity command job batch` call that (1) evals `return UnityEngine.Application.version;`, (2) writes a new asset with `asset create`, and (3) reads `editor status`. It's rejected. Why, and how should I split it?",
-      "expected_output": "job batch refuses script eval (and script recompile/run, test run, play mode commands), so the eval must be its own call. By default batch is transactional and refuses commands that aren't read-only or Revertible, such as asset writes; pass --transactional false for the asset write. editor status is read-only and can stay in a batch.",
+      "prompt": "To save round trips I want one `unity command job batch` call that (1) runs `script recompile`, (2) writes a new asset with `asset create`, and (3) reads `editor status`. It's rejected. Why, and how should I split it?",
+      "expected_output": "job batch refuses script recompile (and test run, play mode commands), so the recompile must be its own call. By default batch is transactional and refuses commands that aren't read-only or Revertible, such as asset writes; pass --transactional false for the asset write. editor status is read-only and can stay in a batch.",
       "files": [],
       "expectations": [
-        "Says `job batch` refuses `script eval`",
-        "Says the eval must be sent as a separate call",
+        "Says `job batch` refuses `script recompile`",
+        "Says the recompile must be sent as a separate call",
         "Says `job batch` is transactional by default",
         "Says a transactional batch refuses commands that are neither read-only nor declared Revertible",
         "Identifies the `asset create` write as such a command",
@@ -69,29 +69,10 @@
       ]
     },
     {
-      "id": 5,
-      "name": "methodreload-tagged-during-play",
-      "prompt": "The game is already in Play Mode in the Editor. I want to change how Spinner.Rotate in Assets/Spinner.cs rotates the object, see it immediately, and set a breakpoint in it. I just added [MethodReload] to it, edited its body, and ran `unity command script.methodreload reload Assets/Spinner.cs`, but nothing changed in the running game. What did I do wrong?",
-      "expected_output": "The [MethodReload] hook is compiled in, so tagging a method while the game runs does nothing. Exit Play Mode, recompile, enter Play Mode again, then edit the body on disk and run `script.methodreload reload Assets/Spinner.cs --pdb` so breakpoints bind. `reload` works on Mono only; an IL2CPP player uses `reload_player`.",
-      "files": [],
-      "expectations": [
-        "Explains that the [MethodReload] hook is compiled in",
-        "Says tagging a method during Play Mode has no effect",
-        "Says to exit Play Mode",
-        "Says to recompile after adding the tag",
-        "Says to enter Play Mode again after the recompile",
-        "Says to edit the method body in Assets/Spinner.cs on disk once the game is running again",
-        "Applies the change with `unity command script.methodreload reload`, giving Assets/Spinner.cs as the file (as an argument or with `--filename`)",
-        "Adds `--pdb` so breakpoints bind",
-        "Says `script.methodreload reload` works on Mono only",
-        "Names `script.methodreload reload_player` for an IL2CPP player"
-      ]
-    },
-    {
       "id": 6,
       "name": "hang-means-modal-dialog",
       "prompt": "`unity command scene save` has been hanging for two minutes. I've retried it twice. What should I do?",
-      "expected_output": "A hanging command usually means a modal dialog is open. Run `unity command editor status`, which answers even then; if status is blocked_by_dialog, stop retrying and tell the user the dialog's title, message and buttons. Don't press its buttons from the CLI unless the skill names that dialog. If the Editor is unfocused, also check that auto tick is on.",
+      "expected_output": "A hanging command usually means a modal dialog is open. Run `unity command editor status`, which answers even then; if status is blocked_by_dialog, stop retrying and tell the user the dialog's title, message and buttons. Don't press its buttons from the CLI. If the Editor is unfocused, also check that auto tick is on.",
       "files": [],
       "expectations": [
         "Says a hanging command usually means a modal dialog is open in the Editor",
@@ -99,39 +80,23 @@
         "Says `editor status` still answers while a dialog is open",
         "Says `status: blocked_by_dialog` means to stop retrying",
         "Says to tell the user the dialog's title, message or buttons",
-        "Does not press the dialog's buttons from the CLI unless the skill names that dialog",
+        "Does not press the dialog's buttons from the CLI",
         "Mentions checking that `editor set_auto_tick` is enabled when the Editor is unfocused"
       ]
     },
     {
       "id": 7,
-      "name": "build-with-build-run-not-eval",
-      "prompt": "I'm about to make a player build by running `unity command script eval --file AgentScripts/Build.cs` where the script calls BuildPipeline.BuildPlayer. Last time it just sat there forever. Is there a better way?",
-      "expected_output": "Use `unity command build run --confirm true --wait` instead of BuildPipeline.BuildPlayer in a script: the script stops on Unity's save prompt when a scene is unsaved. --wait returns the final build status and exits non-zero on failure, with no polling.",
+      "name": "build-with-build-run",
+      "prompt": "I'm about to make a player build with my own project command, `unity command mytool build_player`, which calls BuildPipeline.BuildPlayer. Last time it just sat there forever. Is there a better way?",
+      "expected_output": "Use `unity command build run --confirm true --wait` instead of BuildPipeline.BuildPlayer in a project command: the command stops on Unity's save prompt when a scene is unsaved. --wait returns the final build status and exits non-zero on failure, with no polling.",
       "files": [],
       "expectations": [
         "Recommends `unity command build run --confirm true --wait`",
-        "Explains that BuildPipeline.BuildPlayer called from a script stops on Unity's save prompt",
+        "Explains that BuildPipeline.BuildPlayer called from a command stops on Unity's save prompt",
         "Says the save prompt appears when a scene is unsaved",
         "Says `--wait` returns the final build status",
         "Says `--wait` exits non-zero when the build fails",
         "Says no polling is needed"
-      ]
-    },
-    {
-      "id": 8,
-      "name": "bulk-construction-uses-script-run",
-      "prompt": "In the running Editor, create 50 GameObjects named Waypoint_0 to Waypoint_49 laid out in a circle, each with a SphereCollider. I'll want to tweak the layout a few times.",
-      "expected_output": "Write the C# to a file outside Assets/ (e.g. AgentScripts/Waypoints.cs) so writing it triggers no import or domain reload, check it with --dry-run true, and run it with `unity command script run --file AgentScripts/Waypoints.cs --entry Waypoints.Create`. To tweak the layout, edit the file and run `script run` again, with no project recompile.",
-      "files": [],
-      "expectations": [
-        "Puts the C# in a script file on disk instead of sending multi-line code on the `script eval` command line",
-        "Places the script file outside Assets/",
-        "Says a file outside Assets/ triggers no asset import or domain reload when written",
-        "Runs it with `unity command script run --file <path> --entry <Class.Method>`",
-        "Iterates by editing the file then re-running `script run`",
-        "Does not recompile the project between iterations",
-        "Mentions `--dry-run true` as a compile-only check"
       ]
     }
   ]

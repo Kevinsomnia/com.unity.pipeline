@@ -38,4 +38,3 @@ Run a Unity Search query and return structured results.
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

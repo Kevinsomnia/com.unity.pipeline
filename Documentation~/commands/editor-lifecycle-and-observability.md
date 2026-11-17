@@ -136,6 +136,59 @@ No parameters.
 **Returns:** `object` — `{"installed","locations":[{"clients","scope","path"}],"installCommand","packageInstallCommand","message"}`. `clients` lists every client that reads the copy: `codex` and `antigravity` share `.agents/skills`. `scope` is `user` or `project`; `installCommand` is `unity skill install <client> --skill unity-pipeline`. The human format prints where the skill is installed, or how to install it.
 **Notes:** Editor only. Not immediate: it waits while another command runs.
 
+### `console get`
+Get captured Unity console output (supports tail, level filtering, and follow via a cursor).
+
+| **Parameter** | **Required** | **Default** | **Description** |
+| :--- | :--- | :--- | :--- |
+| `tail` | No | `100` | Maximum number of most-recent entries to return. |
+| `level` | No | `log` | Minimum severity to include: `log`, `warn`, or `error`. |
+| `since` | No | `-1` | Cursor: only return entries newer than this seq. Use the 'cursor' from a previous response to follow. |
+| `since-session` | No | `–` | Session the `since` cursor came from: pass the `session` from a previous response. A cursor from another session is refused and the tail returned with `reset=true`. |
+
+**Returns:** `ConsoleLogResponse`, one result: its entries travel with the `cursor` and `session` that follow them.
+**Notes:** `MainThreadRequired = false`.
+
+A cursor is only meaningful paired with the `session` that issued it. Sequence numbers restart from
+zero when the Editor restarts (the buffer is persisted under `Temp/`, which Unity deletes at every
+launch), so a cursor from an earlier session names different entries. Always echo `session` back as
+`since-session`; when the pair cannot be honored the response sets `reset=true`, returns the tail
+instead of nothing, and gives you a fresh `cursor`/`session` to adopt.
+
+Compile errors and warnings leave the entries once a compile removes them from the Editor console, so
+after a clean compile `console get` no longer lists the errors it fixed.
+
+Beyond the entries, the response carries:
+
+- `counts` — errors/warnings/logs the buffer currently retains, before the level filter and `tail`.
+- `groundTruth` — what the Editor itself reports: `compilationFailed`, `compiling`, the Editor
+  console's own `consoleErrors`/`consoleWarnings`/`consoleLogs`, whether the buffer has been
+  `seeded` from the console's store, and `ageMs` for how stale the sample is.
+
+`groundTruth.consoleErrors` exceeding `counts.error` means the Editor console is showing entries the
+buffer does not hold. That is expected for output produced before the package was first imported;
+otherwise it is the signal that something was missed.
+
+### `console status`
+Console ground truth and buffer counters without pulling entries: compile-failure flag, Editor
+console counts, and the buffer's retained counts and cursor.
+
+No parameters.
+
+**Returns:** `ConsoleLogResponse` with an empty `entries` array.
+**Notes:** `MainThreadRequired = false`. Cheap enough to poll in a loop while a compile runs; use
+`console get` when you want the entries themselves.
+
+### `console clear`
+Clear the captured log buffer and the Unity Editor console.
+
+No parameters.
+
+**Returns:** `{ cleared: true }`
+**Notes:** Editor compile errors are logged as sticky entries, which Unity's own clear skips, so they remain in the Console window until the next compile completes.
+Clearing keeps the cursor, so a client following `console get` sees `dropped=true` on its next poll
+rather than silently skipping the window that was cleared.
+
 ### `diagnostics get_performance`
 Read render, memory, and frame-timing stats (structured, read-only).
 
@@ -235,4 +288,3 @@ Set the base folder (under Assets/) that bare authoring paths resolve against an
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

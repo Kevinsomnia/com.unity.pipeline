@@ -5,7 +5,7 @@ uid: introduction-custom-commands
 
 Understand the parts of a command, the command's naming structure, where they run, and how the pipeline discovers commands.
 
-A command is a method that the Pipeline server runs when a client calls it over HTTP. An attribute turns a `static` method into a command and gives it a group and a name. You can also register a method as a command from code while the Editor or Player runs. A command runs on the main thread or a background thread, and targets the Unity Editor or a running Player.
+A command is a method that the Pipeline server runs when a client calls it over HTTP. An attribute turns a `static` method into a command and gives it a group and a name. You can also register a method as a command from code while the Editor runs. A command runs on the main thread or a background thread.
 
 ## The command method
 
@@ -110,18 +110,15 @@ The `MainThreadRequired` argument of `[CliGroupCommand]` controls whether a comm
 - Most commands need `true`, including any command that uses Unity APIs such as scenes, GameObjects, assets, or Play mode, because most Unity APIs must run on the main thread. The server dispatches these commands to the main thread for you.
 - Only thread-safe, read-only commands, such as a status or buffer-read command, use `false`. These commands run on a background thread, so they never block the main thread or deadlock while the Editor is busy.
 
-## Player commands
+## Commands for a running Player
 
-A command that targets a running Player carries the `runtime` tag, or a subtag such as `runtime/input`. `CommandInfo.RuntimeOnly` is `true` for any command tagged `runtime` or one of its subtags.
+If a command in your project targets a running Player, give it the `runtime` tag, or a subtag such as `runtime/input`. `CommandInfo.RuntimeOnly` is `true` for any command tagged `runtime` or one of its subtags.
 
-The tag doesn't hide a command. A server lists every command compiled into it, and clients use the `runtime` tag to tell which commands target a running Player. However, an Editor server excludes runtime commands from a `job batch`, because they can't do anything useful in the Editor. For more information, refer to [Batch command](commands/batch.md).
+The tag doesn't hide a command, but the server excludes runtime commands from a `job batch`, because they can't do anything useful in the Editor. For more information, refer to [Batch command](commands/batch.md).
 
 ## How the pipeline discovers commands
 
-`CommandRegistry` scans for methods that carry a command attribute and registers each one as a command. A pluggable `ICommandDiscovery` does the scan:
-
-- In the Editor, `TypeCacheCommandDiscovery` uses `TypeCache` for fast discovery.
-- In a Player, the registry falls back to reflection over the loaded assemblies.
+`CommandRegistry` scans for methods that carry a command attribute and registers each one as a command. A pluggable `ICommandDiscovery` does the scan. By default, `TypeCacheCommandDiscovery` uses `TypeCache` for fast discovery.
 
 The registry caches what it finds until the next domain reload, so a new command becomes available after the next recompile. You don't need to call anything to register it.
 
@@ -140,7 +137,6 @@ Because a legacy command can't take a `CommandContext`, it can't log at a specif
 
 - [Command reference](command-reference.md)
 - [Connectivity](connectivity.md)
-- [Introduction to the runtime Pipeline](runtime-setup.md)
 - [Declare a command](declare-a-command.md)
 - [Declare command parameters](declare-command-parameters.md)
 - [Write a command handler](write-command-handler.md)

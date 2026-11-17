@@ -5,13 +5,11 @@ using Unity.Pipeline.Console;
 namespace Unity.Pipeline.Editor.Console
 {
     /// <summary>
-    /// Editor-only bootstrap for <see cref="ConsoleLogCapture"/>. The capture itself (the shared
-    /// buffer and the log-callback subscription) lives in the runtime assembly so it also works in
-    /// player builds; this type adds the things that only make sense in the Editor:
+    /// Bootstrap for <see cref="ConsoleLogCapture"/>, adding what only makes sense outside Play mode:
     ///
     ///  - <c>[InitializeOnLoad]</c> starts capture on every editor load and after every domain reload.
     ///  - Persistence to a Temp file across domain reloads, so entries and the cursor survive a
-    ///    <c>recompile</c>. Players have no domain reloads, so the runtime path skips persistence.
+    ///    <c>recompile</c>.
     ///  - Re-subscribing on every play-mode transition: Unity clears
     ///    <see cref="UnityEngine.Application.logMessageReceivedThreaded"/>'s subscribers on play-mode
     ///    exit even though exiting play mode does not reload the domain, so capture would otherwise go

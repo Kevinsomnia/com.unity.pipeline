@@ -996,7 +996,7 @@ namespace Unity.Pipeline.Editor.Commands.Capture
         // is scaled to the (capped) requested size afterwards.
         private static (int w, int h) GetGameViewTargetSize()
         {
-            var size = Unity.Pipeline.Runtime.Commands.ScreenSpace.Size;
+            var size = ScreenSpace.Size;
             return (size.x, size.y);
         }
 

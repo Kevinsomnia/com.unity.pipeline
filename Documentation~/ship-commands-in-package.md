@@ -12,9 +12,8 @@ If you distribute a package, it can include commands that run only in projects t
 To compile your commands only when the project has Unity Pipeline:
 
 1. Put the commands in their own assembly definition.
-1. Make the assembly an Editor assembly. If the commands also need to run in a Player, make it a runtime assembly instead. For which builds include Unity Pipeline, refer to [Introduction to the runtime Pipeline](runtime-setup.md).
-1. Add a reference to `Unity.Pipeline.Attributes`, and to `Unity.Pipeline` if the commands use the rest of the command API. If the commands use the authoring helpers, such as `ProjectPaths`, also reference `Unity.Pipeline.Editor`. For more information, refer to [Reference the right assembly](declare-a-command.md#reference-the-right-assembly).
-1. If a runtime assembly references `Unity.Pipeline`, give it the same define constraints as `Unity.Pipeline`, so it compiles only in Player builds that include the pipeline.
+1. Make the assembly an Editor assembly.
+1. Add a reference to `Unity.Pipeline.Attributes`. For more information, refer to [Reference the right assembly](declare-a-command.md#reference-the-right-assembly).
 1. In that assembly definition, add a `versionDefines` entry for `com.unity.pipeline` that sets a define symbol.
 1. Set the entry's version expression to the earliest Unity Pipeline version your commands support, written exactly as published, such as `1.0.0`.
 1. Add the define symbol to the assembly's `defineConstraints`:
@@ -53,4 +52,3 @@ To prevent breaks on your side, set each command's group explicitly. For more in
 - [Declare a command](declare-a-command.md)
 - [Command attributes reference](command-attributes-reference.md)
 - [Command groups and tags reference](command-groups-tags-reference.md)
-- [Introduction to the runtime Pipeline](runtime-setup.md)

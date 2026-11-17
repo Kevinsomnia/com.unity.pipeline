@@ -59,7 +59,7 @@ The following rules apply to the default format:
 - Only the envelope's `null` fields are removed. Fields inside `result` keep their `null` values, such as `"assetPath": null`, because a missing field would look the same as a field that doesn't exist or is misspelled.
 - A successful reply always includes `result`, even when its value is `null`, because `null` can be the command's actual result, such as an unassigned object reference.
 - A failed reply can include `result`. Some commands return data even when they fail. For example, [`test status`](commands/build-and-compilation.md#test-status) fails for a failed test run but still returns the run's counts and results, so clients must not ignore `result` on failure.
-- Metadata is removed throughout the reply. If a command's result contains another response, such as the `EvalResponse` that `script eval` returns, its `executedAt` and `executionTimeMs` fields are also removed.
+- Metadata is removed throughout the reply. If a command's result contains another response, its `executedAt` and `executionTimeMs` fields are also removed.
 
 ### Request options
 

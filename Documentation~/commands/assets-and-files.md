@@ -107,7 +107,7 @@ Find assets by type and/or name and/or label, returning their path, GUID and typ
 **Notes:** At least one of `type`, `name`, or `label` is required.
 
 ### `asset refresh`
-Import changes made to project files on disk (`AssetDatabase.Refresh`). Use it after writing, moving or deleting files outside the Editor, instead of an eval.
+Import changes made to project files on disk (`AssetDatabase.Refresh`). Use it after writing, moving or deleting files outside the Editor.
 
 No parameters.
 
@@ -179,4 +179,3 @@ Write UTF-8 text to a file under the authoring root, then import it. Overwriting
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

@@ -4,6 +4,25 @@ All notable changes to this package will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - local fork
+
+Stripped to an editor-only package. The bundled Roslyn DLLs and the IL interpreter are gone, so everything that depended on them was removed rather than left broken.
+
+### Changed
+
+- Merged `Unity.Pipeline` into `Unity.Pipeline.Editor`. Every assembly is now editor-only, so nothing here compiles into a player build. An assembly definition that declares commands references `Unity.Pipeline.Attributes` and must be editor-only.
+
+### Removed
+
+- Method reload, in full: the `Unity.Pipeline.CodeGen` IL post-processor, the `[MethodReload]` attributes, the reload registry, the source transformer, the `.cs` change watcher, push signing, the generated `link.xml`, and the `script.methodreload` commands.
+- The IL interpreter assembly, the Roslyn analyzer shipped alongside it, and the third-party notices covering the bundled Roslyn DLLs.
+- `script eval` and `script run`, along with the Roslyn compilation service and the `Wait` helpers for eval scripts.
+- Eval-usage telemetry and the eval fields on the editor analytics events.
+- Player support: the runtime driver, bootstrap, server and config, the Pipeline Runtime settings page and its `settings.runtime_pipeline` commands, the runtime build processor and its define symbols, and every `runtime`-tagged command (`runtime status`, `runtime quit`, `runtime set_target_frame_rate`, `runtime set_time_scale`, `runtime simulate_key`, `runtime simulate_pointer`, `console write`, `capture runtime_element`). `unity --runtime`/`--runtime-path` no longer has a server to talk to.
+- Scene Preview: the `Unity.Pipeline.ScenePreview` assembly, the preview importer and producer, and its settings section.
+- The samples page, and the documentation for everything above.
+- The `com.unity.nuget.mono-cecil` dependency.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

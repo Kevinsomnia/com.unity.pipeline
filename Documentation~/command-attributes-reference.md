@@ -129,19 +129,6 @@ The following table lists the name to use for each concept:
 | Check a change without making it | `dry-run` | `dryrun` |
 | Acknowledge a destructive change | `confirm` | None |
 
-## Command API assemblies
-
-The command API is split across two assemblies, so that command declarations compile in every build, even builds that exclude the pipeline:
-
-| **Assembly** | **Contains** | **Compiles in** |
-| :--- | :--- | :--- |
-| `Unity.Pipeline.Attributes` | `[CliGroupCommand]`, `[CliCommand]`, `[CliArg]`, `CommandContext`, `ExitCode`, and `CommandEffect` | Every build |
-| `Unity.Pipeline` | The rest of the command API, such as response models, `IStructuredCommandInput`, and `CommandRegistry` | The Editor, and the Player builds you select in **Project Settings** > **Pipeline** > **Runtime**. For its define constraints, refer to [Define constraints](runtime-setup.md#define-constraints). |
-
-In a build without `Unity.Pipeline`, such as a Player build you didn't select in the Runtime settings, commands in an assembly that references only `Unity.Pipeline.Attributes` still compile but do nothing.
-
-A Player build includes `Unity.Pipeline.Attributes.dll` only when another assembly in the build references it. A build whose command assemblies are compiled out, for example by a define constraint, doesn't include it, unless the build includes the Pipeline runtime.
-
 ## Additional resources
 
 - [Declare a command](declare-a-command.md)

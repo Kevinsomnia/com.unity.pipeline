@@ -19,7 +19,7 @@ The package's own commands use the following groups. Group names follow the [nam
 | `build` | Player builds, build settings, and build profiles | `target` |
 | `capture` | Screenshots and view or element capture | None |
 | `component` | Components on GameObjects and serialized fields | None |
-| `console` | Reading, writing, and counting Console logs | None |
+| `console` | Reading, clearing, and counting Console logs | None |
 | `diagnostics` | Project audit, performance stats, profiling, and the command log | None |
 | `editor` | Editor application control, menus, search, and saving | `playmode` |
 | `gameobject` | GameObject manipulation and selection in scenes | None |
@@ -32,10 +32,9 @@ The package's own commands use the following groups. Group names follow the [nam
 | `package` | Unity Package Manager packages | None |
 | `pipeline` | The server's own state, such as command progress and the command list | None |
 | `prefab` | Prefab workflows | None |
-| `runtime` | Player application control and input simulation | None |
 | `scene` | Scene lifecycle, hierarchy, and build list | None |
-| `script` | C# source workflows: create, compile, evaluate, and run | `methodreload` |
-| `settings` | Project settings | `audio`, `graphics`, `input`, `multiplayer_roles` (Unity 6000.6 or later), `physics`, `player`, `quality`, `runtime_pipeline`, `tags_layers`, `time` |
+| `script` | C# source workflows: create, attach, and compile | None |
+| `settings` | Project settings | `audio`, `graphics`, `input`, `multiplayer_roles` (Unity 6000.6 or later), `physics`, `player`, `quality`, `tags_layers`, `time` |
 | `terrain` | Terrain measurement and snapshots. Requires the Terrain module and Unity 7000.0.0a12 or later. | None |
 | `test` | Test runner | None |
 
@@ -68,10 +67,10 @@ Tags are lowercase paths separated by `/`. Before you create a new top-level tag
 | `packages` | Unity Package Manager packages | None |
 | `pipeline` | The server's own state and command list | None |
 | `prefabs` | Prefab workflows | None |
-| `runtime` | Commands that target a running Player | `application`, `input` |
+| `runtime` | Commands that target a running Player. Your project declares these commands, not this package. | None |
 | `scenes` | Scene lifecycle and hierarchy | None |
-| `scripts` | C# source workflows | `compile`, `eval`, `methodreload` |
-| `settings` | Project settings | `audio`, `graphics`, `input`, `multiplayer_roles`, `physics`, `player`, `quality`, `runtime_pipeline`, `tags_layers`, `time` |
+| `scripts` | C# source workflows | `compile` |
+| `settings` | Project settings | `audio`, `graphics`, `input`, `multiplayer_roles`, `physics`, `player`, `quality`, `tags_layers`, `time` |
 | `terrain` | Terrain measurement and snapshots | None |
 | `tests` | Test runner | None |
 | `ui` | UI element workflows | None |

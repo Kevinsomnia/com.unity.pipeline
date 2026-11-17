@@ -48,7 +48,7 @@ Every response carries the following fields. It carries the commands in exactly 
 | `total` | Number | The number of rows that matched the filters, before `offset` and `limit`: commands, or distinct tags or groups for an index. |
 | `offset` | Number | The requested `offset`, or `0`. |
 | `limit` | Number | The requested `limit`, or `null` when there's no limit. |
-| `server` | Object | The server's `version`, `port`, and `startTime`. `version` is the com.unity.pipeline package version, or `unknown` in a Player built without the Pipeline build processor, which bakes the version in. |
+| `server` | Object | The server's `version`, `port`, and `startTime`. `version` is the com.unity.pipeline package version, or `unknown` when the server can't find it. |
 
 ## Command entry fields
 

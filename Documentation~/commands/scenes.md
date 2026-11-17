@@ -130,4 +130,3 @@ Remove a scene from the Build Settings scene list (idempotent).
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

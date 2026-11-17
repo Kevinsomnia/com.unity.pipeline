@@ -189,4 +189,3 @@ Set serialized properties on a component (one Undo step). 'properties' maps prop
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

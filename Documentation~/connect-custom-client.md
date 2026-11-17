@@ -3,7 +3,7 @@ uid: connect-custom-client
 ---
 # Connect your own client to the Pipeline server
 
-Connect your own client to a running Editor or Player, so it can send requests to the Pipeline server and check that the server is ready to run commands.
+Connect your own client to a running Editor, so it can send requests to the Pipeline server and check that the server is ready to run commands.
 
 Connect your own client when you build a tool that runs Unity Pipeline commands without the `unity` CLI, such as an IDE integration, a CI script, or an agent tool. To connect, your client reads the server's descriptor file to get its port and token. It sends each request to `127.0.0.1` with that token. Before it uses an optional feature, it checks that the server supports it.
 
@@ -11,7 +11,7 @@ For background on how the server limits connections, refer to [Pipeline server c
 
 ## Prerequisites
 
-- A Unity project open in the Editor with the Pipeline server running, or a running development Player with the runtime server enabled. To build a Player with the runtime server, refer to [Run Pipeline in a development build](run-in-development-build.md).
+- A Unity project open in the Editor with the Pipeline server running.
 
 ## Find the server's port and token
 
@@ -19,9 +19,7 @@ Each running server publishes its port and token in its descriptor file.
 
 To find the server's port and token:
 
-1. Open the descriptor file for the instance you want to connect to:
-    - Editor: `<projectPath>/Library/Pipeline/.unity-pipeline-port`
-    - Player: `.unity-pipeline-runtime-port`, in a location that depends on the platform. For each platform's location, refer to [Descriptor file](pipeline-server-connections.md#descriptor-file).
+1. Open the project's descriptor file, `<projectPath>/Library/Pipeline/.unity-pipeline-port`.
 1. Check the `lastHeartbeat` field. If it's more than 60 seconds old, the instance has stopped. Don't connect to it.
 1. Read the port from an entry in `endpoints` whose `type` your client supports, such as `http`. If the file has no `endpoints` field, read the `port` field instead.
 1. Read the token from the `evalToken` field.

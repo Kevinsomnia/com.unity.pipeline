@@ -5,7 +5,7 @@ uid: project-settings
 
 Explore commands to manage project-wide settings, such as Audio, Graphics, Physics, Player, Quality, Tags and Layers, and Time settings.
 
-Read and change a representative slice of Unity's project-wide settings (Audio, Graphics, Input, Physics, Player, Quality, Runtime Pipeline, Tags & Layers, Time). Each area is a `settings.<area>` group (`settings.audio`, `settings.graphics`, …) with a `get` and a `set` command. `get` reads the current values into a `ProjectSettingsResponse`, under the same kebab-case keys `set` accepts in its `settings` object, so a value read by `get` can be edited and sent back; `set` mutates them through the shared `confirm`/`dry-run` convention, so `confirm=true` is required to apply and `dry-run=true` previews the change without applying it. Every command in these groups is `MainThreadRequired = true`. On a `set`, omitted fields are left unchanged, and the group is re-read after the write so the response reflects the resulting state. Settings writes are not undoable via Ctrl+Z.
+Read and change a representative slice of Unity's project-wide settings (Audio, Graphics, Input, Physics, Player, Quality, Tags & Layers, Time). Each area is a `settings.<area>` group (`settings.audio`, `settings.graphics`, …) with a `get` and a `set` command. `get` reads the current values into a `ProjectSettingsResponse`, under the same kebab-case keys `set` accepts in its `settings` object, so a value read by `get` can be edited and sent back; `set` mutates them through the shared `confirm`/`dry-run` convention, so `confirm=true` is required to apply and `dry-run=true` previews the change without applying it. Every command in these groups is `MainThreadRequired = true`. On a `set`, omitted fields are left unchanged, and the group is re-read after the write so the response reflects the resulting state. Settings writes are not undoable via Ctrl+Z.
 
 A `ProjectSettingsResponse` is one object:
 
@@ -22,7 +22,7 @@ A `ProjectSettingsResponse` is one object:
 }
 ```
 
-`applied` is true only when a `set` changed the project; `dryRun` marks a preview. `changes` lists each change a `set` made or, on a dry run, would make, such as `"product-name 'Old' -> 'New'"`; `get` and a `set` that changes nothing omit it. `values` is always the state after the call, so on a dry run it still holds the current values. `saved` is false: a `set` changes the setting in the Editor but doesn't write it to `ProjectSettings/`, because saving would also write every other unsaved asset in the project. The change is written by the next project save ([`editor save_project`](scenes.md#editor-save_project), File > Save Project, or quitting the Editor), and a warning on stderr says so. `settings.runtime_pipeline` writes its own settings file at once and reports `saved: true`, unless the change also toggles a build define: defines wait for that save too, so it then reports `saved: false` (`saved` is true only when everything is on disk; the warning says when the settings file was written but the define wasn't). Until the save, anything that reads the settings from disk, such as another Editor or batch-mode process, an external build or the Scene Preview importer, sees the old values, and an Editor crash loses the change: automation that hands off to another process should run `editor save_project` first. `requiresDomainReload` and `requiresReimport` describe the change, so a dry run reports them too. What happened (the change applied, the dry-run preview, "No changes specified") is logged at the `info` level on stderr, not part of the result.
+`applied` is true only when a `set` changed the project; `dryRun` marks a preview. `changes` lists each change a `set` made or, on a dry run, would make, such as `"product-name 'Old' -> 'New'"`; `get` and a `set` that changes nothing omit it. `values` is always the state after the call, so on a dry run it still holds the current values. `saved` is false: a `set` changes the setting in the Editor but doesn't write it to `ProjectSettings/`, because saving would also write every other unsaved asset in the project. The change is written by the next project save ([`editor save_project`](scenes.md#editor-save_project), File > Save Project, or quitting the Editor), and a warning on stderr says so. Until the save, anything that reads the settings from disk, such as another Editor or batch-mode process, or an external build, sees the old values, and an Editor crash loses the change: automation that hands off to another process should run `editor save_project` first. `requiresDomainReload` and `requiresReimport` describe the change, so a dry run reports them too. What happened (the change applied, the dry-run preview, "No changes specified") is logged at the `info` level on stderr, not part of the result.
 
 A `set` that can't go ahead writes no result and exits non-zero with the reason on stderr:
 
@@ -30,7 +30,7 @@ A `set` that can't go ahead writes no result and exits non-zero with the reason 
 | :--- | :--- |
 | `InvalidUsage` | No `settings` object; `confirm` missing (and not a dry run); a value out of range or of the wrong kind; a removed field. |
 | `NotFound` | The named input axis, or the render pipeline asset reference, doesn't exist. |
-| `Failed` | The change threw while being applied; the group couldn't be read; the change is refused in Play Mode (`settings.multiplayer_roles`, `settings.runtime_pipeline`). |
+| `Failed` | The change threw while being applied; the group couldn't be read; the change is refused in Play Mode (`settings.multiplayer_roles`). |
 
 A `get` exits `Failed` when the group can't be read.
 
@@ -237,37 +237,6 @@ Change QualitySettings. Requires confirm=true; use dry-run to preview. Not saved
 **Returns:** `ProjectSettingsResponse`
 **Notes:** `MainThreadRequired = true`. `confirm=true` required to apply; supports `dry-run`.
 
-### `settings.runtime_pipeline get`
-Read Pipeline Runtime settings (enable-in-development-builds, enable-in-release-builds, port, enable-audit-logging, auto-start, max-work-items-per-frame). Reports the settings in effect, falling back to built-in defaults when none have been authored; never creates the settings file. The two toggles are reported for the active build target.
-
-No parameters.
-
-**Returns:** `ProjectSettingsResponse`
-**Notes:** `MainThreadRequired = true`.
-
-### `settings.runtime_pipeline set`
-Change Pipeline Runtime settings. Requires confirm=true; use dry-run to preview.
-
-| **Parameter** | **Required** | **Default** | **Description** |
-| :--- | :--- | :--- | :--- |
-| `settings` | No | `–` | Fields to change; omitted fields are left unchanged (fields below). |
-| `confirm` | No | `false` | Apply the change. Without it the call is refused. |
-| `dry-run` | No | `false` | Preview the change without applying it. |
-
-`settings` fields:
-
-| **Field** | **Required** | **Default** | **Description** |
-| :--- | :--- | :--- | :--- |
-| `enable-in-development-builds` | No | `–` | Compile the Pipeline into development builds. Writes a scripting define symbol for every installed build target, so it triggers a recompile. |
-| `enable-in-release-builds` | No | `–` | Compile the Pipeline into release builds. SECURITY WARNING: a release build carrying the Pipeline exposes code execution over a local HTTP server. |
-| `port` | No | `–` | HTTP port for the Pipeline server. 0 = auto-assign from range 7900-7999. |
-| `enable-audit-logging` | no | `–` | Log every remote request for security auditing. |
-| `auto-start` | no | `–` | Start the server automatically when the Player boots (or Play Mode is entered). |
-| `max-work-items-per-frame` | no | `–` | Maximum work items the dispatcher processes per frame. |
-
-**Returns:** `ProjectSettingsResponse`
-**Notes:** `MainThreadRequired = true`. `confirm=true` required to apply; supports `dry-run`. Changing `enable-in-development-builds` or `enable-in-release-builds` triggers a domain reload (`requiresDomainReload`). Refused while in Play Mode — the running driver already loaded its own settings, so a change would silently not apply until the next Play session or build. `port` (0-65535) and `max-work-items-per-frame` (1-50) are rejected outright (exit `InvalidUsage`) if outside these bounds — the same ones the Project Settings page enforces — rather than being clamped or silently applied.
-
 ### `settings.tags_layers get`
 Read the project's tags and (named) layers.
 
@@ -335,4 +304,3 @@ Change Time settings. Requires confirm=true; use dry-run to preview. Not saved t
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

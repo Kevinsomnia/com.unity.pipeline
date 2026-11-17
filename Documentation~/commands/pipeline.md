@@ -36,4 +36,3 @@ List the registered commands, filtered, sorted and grouped as `/api/commands` se
 
 - [Command reference](../command-reference.md)
 - [Connectivity](../connectivity.md)
-- [Introduction to the runtime Pipeline](../runtime-setup.md)

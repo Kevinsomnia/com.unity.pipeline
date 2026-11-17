@@ -78,12 +78,6 @@ namespace Unity.Pipeline.Editor
             CodeLoadCount = SessionState.GetInt(CodeLoadCountKey, 0) + 1;
             SessionState.SetInt(CodeLoadCountKey, CodeLoadCount);
 
-            // Seed the compile service's define snapshot while we're guaranteed on the main
-            // thread — a background compile fired before any main-thread parse would otherwise
-            // run with an empty define set (wrong #if branches). Before the worker-process
-            // early-out: costs one editor API call and holds everywhere.
-            Compilation.RoslynCompilationService.SnapshotProjectDefines();
-
             // Don't start server in AssetImportWorker processes
             if (!EditorProcessInfo.IsMainProcess())
                 return;
@@ -95,16 +89,9 @@ namespace Unity.Pipeline.Editor
             ReconcileRunInBackgroundOnLoad(EditorApplication.isPlayingOrWillChangePlaymode);
 
             var cfg = EditorPipelineConfig.Load();
-            bool autoStart;
-            try
-            {
-                autoStart = cfg?.AutoStart ?? EditorPipelineConfig.DefaultAutoStart;
-            }
-            finally
-            {
-                if (cfg != null)
-                    UnityEngine.Object.DestroyImmediate(cfg);
-            }
+            var autoStart = cfg?.AutoStart ?? EditorPipelineConfig.DefaultAutoStart;
+            if (cfg != null)
+                UnityEngine.Object.DestroyImmediate(cfg);
 
             // Start the pipeline server (respecting the authored autoStart if settings exist)
             if (autoStart)
@@ -201,12 +188,6 @@ namespace Unity.Pipeline.Editor
         private static void MenuOpenEditorSettings()
         {
             SettingsService.OpenProjectSettings(EditorPipelineSettingsProvider.SettingsPath);
-        }
-
-        [MenuItem("Window/Pipeline/Runtime Settings...", priority = MenuPriority + 21)]
-        private static void MenuOpenRuntimeSettings()
-        {
-            SettingsService.OpenProjectSettings(RuntimePipelineSettingsProvider.SettingsPath);
         }
 
 
@@ -374,14 +355,6 @@ namespace Unity.Pipeline.Editor
 
             // Server continues running through play mode changes
             // Status endpoint will reflect current play mode via EditorApplication.isPlaying
-
-            // RuntimePipelineDriver.Awake() switches CommandRegistry to reflection-based discovery
-            // on every Play Mode entry (a Player has no TypeCache). With Fast Enter Play Mode
-            // (domain reload disabled), nothing else runs this static constructor to switch it back
-            // on the way out — pre-FEPM, re-entering Edit mode via a domain reload did this for
-            // free. Restore TypeCache discovery explicitly here instead of relying on that reload.
-            if (state == PlayModeStateChange.EnteredEditMode)
-                CommandRegistry.SetDiscovery(new TypeCacheCommandDiscovery());
 
             // Dynamic command registrations (CommandRegistry.RegisterCommand) are static state with
             // domain-reload lifetime, and a script registering from Awake/OnEnable re-registers on

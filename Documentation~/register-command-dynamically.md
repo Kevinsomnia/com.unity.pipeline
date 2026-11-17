@@ -3,7 +3,7 @@ uid: register-command-dynamically
 ---
 # Register a command dynamically
 
-Register and remove commands from code while the Editor or Player runs, so clients can call commands that depend on runtime state.
+Register and remove commands from code while the Editor runs, so clients can call commands that depend on runtime state.
 
 You declare most commands with an attribute such as `[CliGroupCommand]`, so they're fixed when your code compiles. If you don't know which commands you need until your code runs, register them at runtime with `CommandRegistry` instead. For example, you might do this in the following cases:
 
@@ -45,7 +45,7 @@ To register the command:
 
 1. Wrap the handler in a delegate whose type matches its signature, such as `Func<CommandContext, string, int, ExitCode>`.
 1. Call `CommandRegistry.RegisterCommand` with the group, the name, a description, and the delegate.
-1. Add any optional arguments the command needs, such as tags. They work the same as the matching [`[CliGroupCommand]` arguments](command-attributes-reference.md#command-attribute-arguments). To mark a command that targets a running Player, also include `"runtime"` in `tags`:
+1. Add any optional arguments the command needs, such as tags. They work the same as the matching [`[CliGroupCommand]` arguments](command-attributes-reference.md#command-attribute-arguments).
 
    ```csharp
    CommandRegistry.RegisterCommand(
@@ -89,9 +89,7 @@ A domain reload clears every dynamic registration, so you must register your com
 To register your commands after every domain reload:
 
 1. Create a `static` method that calls `RegisterCommand` for each command.
-1. Mark the method so that Unity runs it automatically:
-   - In Editor code, use `[InitializeOnLoadMethod]`. Unity runs the method after each domain reload.
-   - In Player code, use `[RuntimeInitializeOnLoadMethod]`. Unity runs the method when the Player starts.
+1. Mark the method with `[InitializeOnLoadMethod]`, so Unity runs it after each domain reload.
 
    ```csharp
    [InitializeOnLoadMethod]

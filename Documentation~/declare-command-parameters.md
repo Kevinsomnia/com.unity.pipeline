@@ -40,7 +40,7 @@ If a command needs an input with several related fields, use one structured para
 
 To use a structured parameter:
 
-1. Create a class that implements `IStructuredCommandInput`. `IStructuredCommandInput` is in the `Unity.Pipeline` assembly. For more information, refer to [Reference the right assembly](declare-a-command.md#reference-the-right-assembly).
+1. Create a class that implements `IStructuredCommandInput`. `IStructuredCommandInput` is in the `Unity.Pipeline.Editor` assembly. For more information, refer to [Reference the right assembly](declare-a-command.md#reference-the-right-assembly).
 1. Add a public, writable property for each value the command takes.
 1. If a value keeps its current setting when a client omits it, make its property a nullable type, such as `float?`.
 1. Mark each property with `[CliArg]` to set the key clients send, its description, and whether it's required.

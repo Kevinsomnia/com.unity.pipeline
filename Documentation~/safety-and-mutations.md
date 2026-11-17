@@ -73,13 +73,9 @@ Parameters that name an arbitrary file rather than a project asset aren't confin
 | **Command** | **Parameter** |
 | :--- | :--- |
 | `asset import` | `source` (the command confines the destination `path`) |
-| `capture editor_element`, `capture runtime_element` | `output-path` |
+| `capture editor_element` | `output-path` |
 | `diagnostics run_audit` | `output-path` |
 | `build run` | `output-path` |
-| `script eval`, `script run` | `file` |
-| `script.methodreload reload_player` | `filename` |
-
-Unlike `reload_player`, the `script.methodreload reload` command confines its file parameter. It accepts only files under `Assets/` or in a package that the project has loaded.
 
 ## Additional resources
 

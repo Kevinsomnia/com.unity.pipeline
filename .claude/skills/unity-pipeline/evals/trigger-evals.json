@@ -12,18 +12,6 @@
     "should_trigger": true
   },
   {
-    "query": "evaluate UnityEngine.Time.timeScale in the running Editor and tell me the value",
-    "should_trigger": true
-  },
-  {
-    "query": "I tagged PlayerController.Move with [MethodReload], hot swap my new body into the running game",
-    "should_trigger": true
-  },
-  {
-    "query": "Change the rotation speed logic in Spinner.cs while the game is in Play Mode, without a domain reload.",
-    "should_trigger": true
-  },
-  {
     "query": "every unity command call fails with 'Pipeline server isn't reachable', what's going on with my Editor?",
     "should_trigger": true
   },
@@ -52,15 +40,7 @@
     "should_trigger": true
   },
   {
-    "query": "Generate 200 enemy prefabs with randomized stats in the running Editor from a script, without waiting for a full recompile each time I tweak it.",
-    "should_trigger": true
-  },
-  {
     "query": "Run the playmode tests asynchronously in the open Editor and tell me when they finish.",
-    "should_trigger": true
-  },
-  {
-    "query": "connect to the dev Player build that's running and set its time scale to 0.5",
     "should_trigger": true
   },
   {

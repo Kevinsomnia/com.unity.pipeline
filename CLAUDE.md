@@ -14,7 +14,8 @@ fork onto it.
 
 | Folder | Assembly | Notes |
 |--------|----------|-------|
-| `Editor/` | `Unity.Pipeline.Editor` | Everything: HTTP server, command API and registry, models, console capture, commands, test runner. |
+| `Editor/` | `Unity.Pipeline.Editor` | HTTP server, command registry, models, console capture, commands, test runner. |
+| `Editor/Attributes/` | `Unity.Pipeline.Attributes` | The command-authoring API. URP references this assembly by name from Unity 6.7 on. |
 | `Editor/Previews/Gltf/` | `Unity.Pipeline.Editor.Previews.Gltf` | glTF previews. Built only when `com.unity.cloud.gltfast` is installed. |
 | `Documentation~/` | none | User docs: command reference, connectivity, authoring guides. Unity does not import it. |
 

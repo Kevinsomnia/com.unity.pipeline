@@ -3,7 +3,7 @@ uid: command-reference
 ---
 # Command reference
 
-Find the commands you can use to control the Unity Editor or a development Player from the command line, a CI job, or an agent.
+Find the commands you can use to control the Unity Editor from the command line, a CI job, or an agent.
 
 Unity CLI organizes commands in groups. To run a command, use `unity command <group> <name>`. To list the commands in a group, with their parameters and the keys of each structured parameter such as `settings`, use `unity command <group>`. JSON requests and batch operations follow the same `<group> <name>` format.
 
@@ -17,7 +17,7 @@ From version 1.0.0, the commands in this reference are stable until the next maj
 | **[Scene commands](commands/scenes.md)** | Explore commands to create, open, save, or inspect scenes, and manage the Build Settings scene list. |
 | **[GameObject and component commands](commands/gameobjects-and-components.md)** | Explore commands to create, find, modify, and transform GameObjects and their components. |
 | **[Prefab commands](commands/prefabs.md)** | Explore commands to create and instantiate prefabs, derive variants, apply or revert overrides, unpack instances, and edit prefab contents. |
-| **[Script commands](commands/scripts.md)** | Explore commands to create and attach C# scripts, read and write serialized fields, and compile and run code in memory. |
+| **[Script commands](commands/scripts.md)** | Explore commands to create and attach C# scripts, read and write serialized fields, and recompile. |
 | **[Animation commands](commands/animation.md)** | Explore commands to author animation assets, such as animation clips, Animator Controllers, and Timeline assets. |
 | **[Material and shader commands](commands/materials.md)** | Explore commands to discover, read, and edit material shader properties. |
 | **[Terrain commands](commands/terrain.md)** | Explore commands to measure a terrain, store, list, and delete its snapshots, and restore all or part of a snapshot. |
@@ -30,11 +30,9 @@ From version 1.0.0, the commands in this reference are stable until the next maj
 | **[Package Manager commands](commands/package-manager.md)** | Explore commands to list, search for, add, remove, and resolve packages, and to check the status of Package Manager operations. |
 | **[Editor lifecycle and observability commands](commands/editor-lifecycle-and-observability.md)** | Explore commands to control Play mode, Editor focus, and menus, and to observe the Editor's state, console, and performance. |
 | **[Multiplayer Play Mode and instance commands](commands/multiplayer-play-mode.md)** | Explore commands to run Play Mode Scenarios with the main Editor and virtual players, author scenario assets, and find clone instances. |
-| **[Runtime commands](commands/runtime.md)** | Explore commands that run in a Player, such as commands to get status, quit, set the frame rate and time scale, read logs, evaluate code, and reload code. |
 
 ## Additional resources
 
 - [Custom commands](creating-commands.md)
 - [Safety conventions for mutating commands](safety-and-mutations.md)
 - [Connectivity](connectivity.md)
-- [Introduction to the runtime Pipeline](runtime-setup.md)

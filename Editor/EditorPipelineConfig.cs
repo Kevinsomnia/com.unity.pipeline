@@ -24,7 +24,6 @@ namespace Unity.Pipeline.Editor
         internal const int DefaultWatchdogIntervalSeconds = 5;
         internal const bool DefaultLogRequestsResponses = false;
         internal const bool DefaultAllowBrowserClients = false;
-        internal const bool DefaultMethodReloadRepushOnConnect = true;
         internal const bool DefaultRunInBackgroundInPlayMode = false;
 
         // The HTTP-only settings (m_HttpEnabled, m_Port, m_AllowBrowserClients and the watchdog) are
@@ -56,9 +55,6 @@ namespace Unity.Pipeline.Editor
                  "either way, and a sandboxed one still needs the bearer token. Applies on next start.")]
         [SerializeField] private bool m_AllowBrowserClients = DefaultAllowBrowserClients;
 
-        // Method Reload Watch config, drawn by a dedicated inspector section (not DrawDefaultInspector).
-        [HideInInspector, SerializeField] private bool m_MethodReloadRepushOnConnect = DefaultMethodReloadRepushOnConnect;
-
         // Drawn explicitly by EditorPipelineConfigEditor.DrawConfigFields with its own GUIContent
         // (not DrawDefaultInspector) so its Inspector label reads "Ensure editor runs in background
         // in PlayMode" — [InspectorName] only retitles enum values, not fields.
@@ -83,10 +79,6 @@ namespace Unity.Pipeline.Editor
         /// <summary>Log every command the Editor runs to Logs/pipeline.log.</summary>
         public bool LogRequestsResponses => m_LogRequestsResponses;
         public bool AllowBrowserClients => m_AllowBrowserClients;
-
-        /// <summary>Player-target watches: re-push the watched method-reload state to any player that
-        /// connects mid-watch, so a restarted player catches up without waiting for the next save.</summary>
-        internal bool MethodReloadRepushOnConnect => m_MethodReloadRepushOnConnect;
 
         /// <summary>
         /// Forces Run In Background on in Play mode; builds keep the project's own value.
@@ -148,7 +140,7 @@ namespace Unity.Pipeline.Editor
         /// settings page, never per frame.
         ///
         /// Returns a fresh instance each call, not a shared asset, so <b>the caller owns it and must
-        /// DestroyImmediate it</b>. Same contract as RuntimePipelineConfig.Load.
+        /// DestroyImmediate it</b>.
         /// </summary>
         /// <returns>The authored settings, or null if none exist.</returns>
         public static EditorPipelineConfig Load()
@@ -182,7 +174,7 @@ namespace Unity.Pipeline.Editor
         /// unchanged — Windows' clock ticks about every 15ms, and some filesystems record mtime at
         /// whole-second resolution. An open settings page would then keep a stale instance whose
         /// next edit overwrites what was just written, which a second editor on the same project
-        /// can cause. Same nudge as RuntimePipelineConfig.Save.
+        /// can cause.
         /// </summary>
         public void Save()
         {
@@ -227,7 +219,7 @@ namespace Unity.Pipeline.Editor
             var backupPath = path + ".test-backup";
 
             // An interrupted run leaves the developer's real file parked at the backup path.
-            // Recover it rather than delete it; see RuntimePipelineConfig for the full reasoning.
+            // Recover it rather than delete it: with a file present we cannot tell a fresh edit from test residue.
             if (File.Exists(backupPath))
             {
                 if (!File.Exists(path))
