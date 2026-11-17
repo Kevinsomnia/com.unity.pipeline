@@ -9,7 +9,6 @@
   * [Scene Preview](scene-preview.md)
   * [Tests architecture](testing.md)
   * [Asset previews](asset-previews.md)
-  * [Samples](samples.md)
 * [Command reference](command-reference.md)
   * [Pipeline commands](commands/pipeline.md)
   * [Batch command](commands/batch.md)

@@ -19,14 +19,6 @@
     "com.unity.modules.uielements": "1.0.0",
     "com.unity.modules.screencapture": "1.0.0"
   },
-  "relatedPackages": {
-    "com.unity.pipeline.tests": "0.0.0"
-  },
-  "repository": {
-    "revision": "512189c9769c868ce266139406f42112088a2673",
-    "type": "git",
-    "url": "https://github.cds.internal.unity3d.com/unity/com.unity.pipeline.git"
-  },
   "documentationUrl": "https://docs.unity3d.com/Packages/com.unity.pipeline@1.0/manual/index.html",
   "_upm": {
     "changelog": "### Fixed\n\n- [UUM-161354] When using the set_auto_tick command, we ensure to trigger delayCall at the same rate a unity in the foreground would do."

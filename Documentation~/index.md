@@ -20,7 +20,6 @@ development Player) over a local HTTP API by executing registered commands.
 | [Scene Preview](scene-preview.md) | Building a content archive for any asset on demand and loading it in a player: the preview build profile and preview assemblies settings, `PreviewSceneArtifactImporter`, and `ContentArchiveLoader`. |
 | [Tests architecture](testing.md) | Writing command tests via `PipelineClient` (over HTTP) and via direct command calls. |
 | [Analytics](analytics.md) | The three usage events the Editor server reports, what each field means, and what is deliberately not collected. |
-| [Samples](samples.md) | Where the samples live (`com.unity.pipeline.samples`), how to add the package and import a sample, and what each one demonstrates. |
 
 ## Command index
 
@@ -331,4 +330,3 @@ Every available command, grouped by area. Each entry is the command as typed on 
 
 - [Command reference](command-reference.md)
 - [Install a package by name](https://docs.unity3d.com/Manual/upm-ui-quick.html)
-- [Import the Pipeline samples](samples.md)
