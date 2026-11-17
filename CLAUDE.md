@@ -14,10 +14,11 @@ a player build. The CHANGELOG's `[Unreleased] - local fork` section lists what w
 | Folder | Assembly | Notes |
 |--------|----------|-------|
 | `Editor/` | `Unity.Pipeline.Editor` | Everything: HTTP server, command API and registry, models, console capture, commands, test runner. |
+| `Tests/Editor/` | `Unity.Pipeline.Tests.Editor` | Tests for the fork's own commands. Built only with `UNITY_INCLUDE_TESTS`, so a project lists the package under `testables` to run them. |
 | `Documentation~/` | none | User docs: command reference, connectivity, authoring guides. Unity does not import it. |
 
-There are no tests here: upstream moved them to the separate `com.unity.pipeline.tests` package,
-which also covers the features this fork strips.
+Upstream's own tests live in the separate `com.unity.pipeline.tests` package, which also covers the
+features this fork strips. `RecordingCommandHost` lets a test call a command method directly.
 
 ## Architecture entry points
 

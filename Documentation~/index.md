@@ -61,7 +61,13 @@ Every available command, grouped by area. Each entry is the command as typed on 
 | [`gameobject create_many`](commands/gameobjects-and-components.md#gameobject-create_many) | Batch-create GameObjects / primitives. |
 | [`gameobject find`](commands/gameobjects-and-components.md#gameobject-find) | Find GameObjects by name / tag / component / path. |
 | [`gameobject set_transform`](commands/gameobjects-and-components.md#gameobject-set_transform) | Set local position / rotation / scale. |
-| [`gameobject set_parent`](commands/gameobjects-and-components.md#gameobject-set_parent) | Reparent a GameObject (or detach to root). |
+| [`gameobject set_parent`](commands/gameobjects-and-components.md#gameobject-set_parent) | Reparent a GameObject (or detach to root), optionally at a sibling index. |
+| [`gameobject get_transform`](commands/gameobjects-and-components.md#gameobject-get_transform) | Read local and world transform, parent, sibling index and child count. |
+| [`gameobject set_world_transform`](commands/gameobjects-and-components.md#gameobject-set_world_transform) | Set world position / rotation. |
+| [`gameobject get_children`](commands/gameobjects-and-components.md#gameobject-get_children) | List children in sibling order, or the whole subtree. |
+| [`gameobject get_siblings`](commands/gameobjects-and-components.md#gameobject-get_siblings) | List a GameObject's siblings, itself included. |
+| [`gameobject set_sibling_index`](commands/gameobjects-and-components.md#gameobject-set_sibling_index) | Move a GameObject among its siblings (uGUI draw and layout order). |
+| [`gameobject set_child_order`](commands/gameobjects-and-components.md#gameobject-set_child_order) | Reorder a GameObject's children in one step. |
 | [`gameobject set_active`](commands/gameobjects-and-components.md#gameobject-set_active) | Set a GameObject's active state. |
 | [`gameobject set_tag`](commands/gameobjects-and-components.md#gameobject-set_tag) | Set a GameObject's tag. |
 | [`gameobject set_layer`](commands/gameobjects-and-components.md#gameobject-set_layer) | Set a GameObject's layer. |

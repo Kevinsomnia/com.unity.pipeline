@@ -63,16 +63,82 @@ Set a GameObject's local position/rotation(euler)/scale. Omitted channels are le
 **Notes:** Undo-able; blocked during Play mode.
 
 ### `gameobject set_parent`
-Reparent a GameObject under a new parent, or detach it to scene root when no parent is given.
+Reparent a GameObject under a new parent, or detach it to scene root when no parent is given. Optionally place it at a sibling index rather than last.
 
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
 | `target` | yes | – | Handle of the GameObject to reparent. |
 | `parent` | no | `–` | Handle of the new parent. Omit (or empty) to move the object to the scene root. |
 | `world-position-stays` | no | `true` | Keep the object's world position when reparenting. Default true. |
+| `sibling-index` | no | `–` | Position among the new parent's children. Omit to append last, as reparenting does by default. |
 
 **Returns:** `AuthoringResult` of the reparented GameObject.
-**Notes:** Undo-able; blocked during Play mode.
+**Notes:** Undo-able; blocked during Play mode. The reparent and its placement revert as one Undo step.
+
+### `gameobject get_transform`
+Read a GameObject's local and world position/rotation(euler)/scale, its parent, sibling index and child count.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `target` | yes | – | Handle of the GameObject to read. |
+
+**Returns:** `{ target, parent, siblingIndex, childCount, localPosition, localRotation, localScale, position, rotation, lossyScale }`. Rotations are Euler angles in degrees, as `gameobject set_transform` takes them. `parent` is null for a scene root.
+
+### `gameobject set_world_transform`
+Set a GameObject's world position/rotation(euler). Omitted channels are left unchanged.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `target` | yes | – | Handle of the GameObject to modify. |
+| `position` | no | `–` | World position as [x,y,z]. |
+| `rotation` | no | `–` | World rotation as Euler angles [x,y,z] in degrees. |
+
+**Returns:** `AuthoringResult` of the moved GameObject.
+**Notes:** Undo-able. World scale is read-only in Unity (`lossyScale`), so use `gameobject set_transform` for local scale.
+
+### `gameobject get_children`
+List a GameObject's direct children in sibling order, or its whole subtree, depth first, with `recursive`.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `target` | yes | – | Handle of the parent GameObject. |
+| `recursive` | no | `false` | Include every descendant, depth first, rather than only direct children. |
+| `include-inactive` | no | `true` | Include children whose GameObject is inactive. |
+
+**Returns:** one record per child: its `AuthoringResult` identity plus `name`, `siblingIndex`, `activeSelf` and `childCount`.
+
+### `gameobject get_siblings`
+List the GameObjects sharing a parent with the target, itself included, in sibling order. A scene root's siblings are the other roots of its scene.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `target` | yes | – | Handle of the GameObject to list siblings around. |
+| `include-inactive` | no | `true` | Include siblings whose GameObject is inactive. |
+
+**Returns:** one record per sibling, in the same shape as `gameobject get_children`. The target is one of them, so its `siblingIndex` says where it sits.
+
+### `gameobject set_sibling_index`
+Move a GameObject to a position among its siblings, which decides uGUI draw and layout order.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `target` | yes | – | Handle of the GameObject to move. |
+| `index` | yes | – | Zero-based position among its siblings. -1, or any index past the end, moves it last. |
+
+**Returns:** the moved GameObject's record, with the `siblingIndex` it landed on.
+**Notes:** Undo-able, except for a scene root, which has no parent to record the order on.
+
+### `gameobject set_child_order`
+Reorder a GameObject's children by naming them in their new order. Children left out keep their relative order and follow the named ones.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `target` | yes | – | Handle of the parent GameObject. |
+| `children` | yes | – | Child handles (path/guid/globalId/instanceId) in the order they should end up. Every entry must already be a child of the target. |
+
+**Returns:** one record per child, in the new order.
+**Errors:** `InvalidUsage` for an empty list, a handle that is not a child of the target, or a child named twice; `NotFound` for a handle that matches nothing. Every handle resolves before anything moves, so a failure leaves the order as it was.
+**Notes:** One Undo step.
 
 ### `gameobject set_active`
 Set a GameObject's active self-state (activeSelf).

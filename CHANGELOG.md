@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Stripped to an editor-only package. The bundled Roslyn DLLs and the IL interpreter are gone, so everything that depended on them was removed rather than left broken.
 
+### Added
+
+- Transform hierarchy commands in the `gameobject` group: `get_transform` (local and world position/rotation/scale, plus parent, sibling index and child count), `set_world_transform` (world position/rotation; world scale stays read-only as Unity has it), `get_children` (direct children or the whole subtree), `get_siblings` (the target included, with its own index), `set_sibling_index` and `set_child_order`.
+- `gameobject set_parent` takes an optional `sibling-index`, since reparenting otherwise always appends.
+- An editor test assembly, `Unity.Pipeline.Tests.Editor`, for the fork's own commands.
+
 ### Changed
 
 - Merged `Unity.Pipeline` and `Unity.Pipeline.Attributes` into `Unity.Pipeline.Editor`. The package is now one editor-only assembly, so nothing here compiles into a player build. An assembly definition that declares commands references `Unity.Pipeline.Editor` and must be editor-only.
