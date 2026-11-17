@@ -3,8 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Unity.Pipeline;
+using Unity.Pipeline.Commands;
 using UnityEditor;
 using UnityEngine;
+#if UNITY_6000_5_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace Unity.Pipeline.Editor.Commands
 {
@@ -15,7 +19,7 @@ namespace Unity.Pipeline.Editor.Commands
     /// synchronous <c>wait_for</c> path marshals it there via the server dispatcher between sleeps
     /// (so the main thread is never held hostage), while an <c>async=true</c> wait is polled by
     /// <see cref="WaitRegistry.Tick"/> on <c>EditorApplication.update</c>. Any follow-up action
-    /// (<c>on_met.capture</c>/<c>pause</c>) runs inside the same <see cref="PollOnce"/> call that
+    /// (<c>on-met.capture</c>/<c>pause</c>) runs inside the same <see cref="PollOnce"/> call that
     /// first observes the condition true, so it acts in that same editor frame.
     /// </summary>
     internal sealed class WaitJob
@@ -30,7 +34,7 @@ namespace Unity.Pipeline.Editor.Commands
         public bool IsAsync;
         public bool TolerateMissing;
         public double PollIntervalMs;
-        public double TimeoutMs;
+        public TimeSpan Timeout;
         public DateTime StartedAt;
 
         /// <summary>Guards mutable state below; read from the request/background thread, mutated on the main thread.</summary>
@@ -41,7 +45,7 @@ namespace Unity.Pipeline.Editor.Commands
         /// booleans, the wire string, IsTerminal) derives from it, so a state transition can never
         /// be half-applied and the terminal guard lives in exactly one place.</summary>
         private WaitState m_State = WaitState.Pending;
-        /// <summary>Set while still-<c>Pending</c> but already committed to running the <c>on_met</c>
+        /// <summary>Set while still-<c>Pending</c> but already committed to running the <c>on-met</c>
         /// follow-up (its pause/capture side effects are about to happen for real, off the lock).
         /// Blocks <see cref="TryEnterTerminal"/> the same way a non-Pending state does, so a
         /// concurrent cancel/interrupt/timeout cannot claim the job mid-follow-up: the follow-up's
@@ -54,7 +58,7 @@ namespace Unity.Pipeline.Editor.Commands
         public string ResolutionNote;
         public int FramesObserved;
 
-        /// <summary>Error from the on_met follow-up (capture/pause) when the condition held but the
+        /// <summary>Error from the on-met follow-up (capture/pause) when the condition held but the
         /// follow-up threw — reported as <c>onMetError</c>, distinct from <see cref="Error"/>.</summary>
         public string FollowupError;
         public WaitCaptureResult Capture;
@@ -66,7 +70,7 @@ namespace Unity.Pipeline.Editor.Commands
         // --- end guarded ---
 
         /// <summary>NOTE: terminal transitions must go through <see cref="TryEnterTerminal"/> —
-        /// it also checks <see cref="m_Resolving"/> (committed-to-on_met, not yet Met); a path
+        /// it also checks <see cref="m_Resolving"/> (committed-to-on-met, not yet Met); a path
         /// testing only <c>m_State != Pending</c> would reopen the cancel-vs-met race.</summary>
         internal enum WaitState { Pending, Met, TimedOut, Interrupted, Canceled, Failed }
 
@@ -99,14 +103,17 @@ namespace Unity.Pipeline.Editor.Commands
         }
 
         /// <summary>Milliseconds since the wait started, frozen at the terminal transition.</summary>
-        public long ElapsedMs
+        public long ElapsedMs => (long)Elapsed.TotalMilliseconds;
+
+        /// <summary>Time since the wait started, frozen at the terminal transition.</summary>
+        public TimeSpan Elapsed
         {
             get
             {
                 lock (Gate)
                 {
                     var end = m_TerminalAtUtc ?? DateTime.UtcNow;
-                    return (long)(end - StartedAt).TotalMilliseconds;
+                    return end - StartedAt;
                 }
             }
         }
@@ -132,7 +139,7 @@ namespace Unity.Pipeline.Editor.Commands
         /// Evaluate the condition once on the main thread. Reads the member, records the observation,
         /// and — on the first frame the condition holds — runs the follow-up action and transitions
         /// to <c>met</c>. Resolution failures transition to <c>failed</c> (never to <c>timedOut</c>)
-        /// unless <c>tolerate_missing</c> is set, in which case they are recorded as the last error
+        /// unless <c>tolerate-missing</c> is set, in which case they are recorded as the last error
         /// and retried as condition-not-met (enables "wait until X exists"). No-op once the job is
         /// already terminal.
         /// </summary>
@@ -174,7 +181,7 @@ namespace Unity.Pipeline.Editor.Commands
                     FramesObserved++;
                     if (TolerateMissing && isResolutionFailure && !resolutionFailure.IsPermanent)
                     {
-                        // tolerate_missing is scoped to the evaluator's STRUCTURED resolution
+                        // tolerate-missing is scoped to the evaluator's STRUCTURED resolution
                         // failures (type/member/instance not found) — its documented contract.
                         // A member getter that THROWS is a real failure, not "does not exist
                         // yet": retrying it would leave the wait pending until timeout and
@@ -265,7 +272,7 @@ namespace Unity.Pipeline.Editor.Commands
 
             // wait_cancel/MarkInterrupted/MarkTimedOut run on a different thread and can land any
             // time from here on. Claim the job now (still Pending, so a status read in this window
-            // sees "pending") BEFORE running the on_met follow-up's side effects: this claim, not a
+            // sees "pending") BEFORE running the on-met follow-up's side effects: this claim, not a
             // state check either side of the follow-up, is what must be atomic with "am I about to
             // pause/capture for real". Checking-then-running-then-checking-again left a window
             // where a cancel could land IN BETWEEN — the pause/screenshot would still fire for
@@ -295,7 +302,7 @@ namespace Unity.Pipeline.Editor.Commands
                 }
                 catch (Exception ex)
                 {
-                    followupError = $"on_met action failed: {ex.Message}";
+                    followupError = $"on-met action failed: {ex.Message}";
                 }
             }
 
@@ -316,7 +323,7 @@ namespace Unity.Pipeline.Editor.Commands
         /// <summary>
         /// Claim the terminal transition to <paramref name="state"/>, running <paramref name="onClaimed"/>
         /// (e.g. to stamp <see cref="Error"/>) under the same lock before freezing <see cref="ElapsedMs"/>.
-        /// No-ops once the job is already terminal, OR mid-<c>on_met</c>-follow-up (see
+        /// No-ops once the job is already terminal, OR mid-<c>on-met</c>-follow-up (see
         /// <see cref="m_Resolving"/>) — a wait that already committed to running real side effects
         /// must finish committing to <c>met</c>, never be re-claimed as canceled/interrupted/timedOut.
         /// </summary>
@@ -387,18 +394,21 @@ namespace Unity.Pipeline.Editor.Commands
     /// interrupt: with domain reload disabled a wait survives into play mode; with reload enabled,
     /// <c>beforeAssemblyReload</c> interrupts it anyway.
     ///
-    /// PROCESS-WIDE by design — deliberately unlike <see cref="PipelineJobRegistry"/>, which is
+    /// PROCESS-WIDE by design — deliberately unlike a server's detached jobs, which are
     /// per-server so one server's command results never cross into another. A wait has no
     /// per-server state to isolate: it observes process-global editor state, is polled by the
     /// single <c>EditorApplication.update</c> pump, and is interrupted by process-level events
     /// (domain reload, play-mode exit). Ids are GUIDs, so waits from different servers cannot
     /// collide, and <see cref="MaxConcurrentWaits"/> intentionally bounds the shared update pump
     /// rather than acting as a per-server quota. If true per-server isolation ever becomes a
-    /// requirement, scope this like JobRegistry at that point.
+    /// requirement, scope this like the server's jobs at that point.
     ///
     /// In-memory: a domain reload discards pending waits the same way it discards every other
     /// static — a poller then gets a clear "not found / does not survive domain reloads" result.
     /// </summary>
+#if UNITY_6000_5_OR_NEWER
+    [NoAutoStaticsCleanup]
+#endif
     internal static class WaitRegistry
     {
         /// <summary>Maximum simultaneously-active (non-terminal) waits; a further submission is rejected.</summary>
@@ -423,7 +433,7 @@ namespace Unity.Pipeline.Editor.Commands
                 var active = s_Jobs.Values.Count(j => !j.IsTerminal);
                 if (active >= MaxConcurrentWaits)
                 {
-                    error = $"Too many concurrent waits: {active} active (max {MaxConcurrentWaits}). Cancel one with wait_cancel or wait for one to complete.";
+                    error = $"Too many concurrent waits: {active} active (max {MaxConcurrentWaits}). Cancel one with {CommandNames.JobWaitCancel} or wait for one to complete.";
                     return false;
                 }
 
@@ -496,7 +506,7 @@ namespace Unity.Pipeline.Editor.Commands
             {
                 foreach (var job in pending)
                 {
-                    if (job.ElapsedMs >= job.TimeoutMs)
+                    if (job.Elapsed >= job.Timeout)
                     {
                         // Final look, unconditionally — full parity with the sync loop, which polls
                         // before every deadline check. A condition that flipped true between the

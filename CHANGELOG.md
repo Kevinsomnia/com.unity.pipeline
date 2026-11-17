@@ -2,8 +2,277 @@
 
 All notable changes to this package will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-11-11
+
+### Changed
+
+- First stable release. The package is no longer in pre-release.
+- `script eval` returns the eval's value as the result, such as `"pong"` for `return "pong";`, instead of an object with `output`, `diagnostics`, `success` and `result`. This holds for `--result-only`, `--format json`, piped output, `unity job wait` on a detached eval, and `unity run --command "script eval" --json`. Detect a failed eval by its exit code, 6, not by a `success` field.
+
+## [1.0.0-pre.1] - 2026-11-05
+
+### Added
+
+- [AUTHAPI-111] Every command declares an effect, and the command catalog reports whether it is read-only, destructive or idempotent.
+- Commands to open capture sessions on saved Profiler captures and summarize them, break down a frame and aggregate markers over a frame range, with marker descriptions.
+- Commands to rank frames by CPU and GC time and trace a frame's hot path, with exclusions and drillable samples in marker rankings.
+- Opening a capture session asks for confirmation before it replaces the Profiler history, and is refused while a memory snapshot runs.
+- [EAD-2323] A Scene Preview importer, `Unity.Pipeline.Editor.Previews.PreviewSceneArtifactImporter`, that builds a content archive of an asset for Project Service.
+- [EAD-2323] A `Unity.Pipeline.ScenePreview` runtime assembly with `ContentArchiveLoader`, for loading those archives in a player. It compiles only into players built with the `ENABLE_PIPELINE_SCENE_PREVIEW` scripting define, which the preview build profile sets.
+- [EAD-2323] A Scene Preview section in Project Settings > Pipeline > Editor to pick the preview build profile, create one with the `ENABLE_PIPELINE_SCENE_PREVIEW` define, and generate the assemblies a preview may contain, kept in `Assets/Settings/ScenePreview/ScenePreviewSettings.asset`. Building the preview build profile without that define fails with a message naming the fix.
+- [UUM-157054] An object reference path can name a GameObject inside a prefab, such as `Assets/UI/Screen.prefab:Canvas/Header`.
+- Commands can take a context that writes results in the picked format, logs by level, reads piped input, and returns an exit code, at once or asynchronously.
+- A `--log-level` option sets how much a command logs to stderr.
+- Profiler capture analysis now covers counters, GPU time, GC allocation callstacks and overlapping samples.
+- [AUTHAPI-39] `test status` takes `--detail` to return only the failed tests' results or only the counts.
+- The Editor advertises the `tests.camelCase` capability.
+- A `--log-format json` option that writes command logs as one JSON object per line.
+- Commands can read and write binary data on their standard input and output.
+
+### Changed
+
+- [AUTHAPI-123] `ProjectPaths.ResetAuthoringRoot` is now internal.
+- [UUM-157054] `component set_field` reads an enum number as the enum's value, not its declaration index, and accepts [Flags] combinations by name.
+- An async command that ends on a cancellation nobody asked for now fails instead of ending cancelled.
+- [UUM-154463] Building with a Build Profile that is missing, cannot be activated, or is on another build target is now refused instead of building with the current settings.
+- [UUM-154463] A valid build dry run now reports the build target and scenes it would use.
+- `test run` and `test status` name every field of their replies in camelCase, so both use `summary.total` and `results[].fullName`.
+- Command logs label errors, warnings and debug messages, and color the labels when stderr is a terminal.
+- [AUTHAPI-114] `editor.playmode start` and `start_scenario` turn Run In Background on until Play mode exits, so an unfocused Editor keeps running the game; `--run-in-background false` keeps the project's value.
+- Every built-in command now reports failure through its exit code, with the reason in the error details, instead of a thrown exception.
+- `test run` now defaults to editor mode.
+- `test run` with mode `all` now needs `async-tests`, and runs as one run whose status reports both modes' results.
+- A batch that runs out of time now exits with the timeout code (14) instead of failed (6).
+- `script eval` now reports each compile error on its own error line, with its line and column.
+- A canceled job's reply now includes what the command logged as an error.
+- `test status` now exits cancelled (130) for a cancelled run.
+- `test status` for an errored or cancelled run now reports "Command Execution Failed" instead of "Test Run Failed" or "Test Run Cancelled".
+
+### Removed
+
+- [AUTHAPI-123] The deprecated `capture screenshot` and `script eval_file` commands.
+- [AUTHAPI-123] Old ungrouped command names no longer point to their replacements, and the commands catalog no longer lists them.
+- [AUTHAPI-123] `MethodReloadAttribute.Id` and `MethodReloadOverrideMethodAttribute.Description`.
+- [AUTHAPI-123] `CommandExecutionResponse.DialogsDuringExecution` and the public `ScriptCompileException`.
+- [AUTHAPI-87] The server classes, the main-thread dispatcher and the runtime settings types are no longer public.
+- [AUTHAPI-87] The status, console log, compile diagnostic and argument problem reply models are no longer public; replies are unchanged.
+- [AUTHAPI-87] The compilation, console capture and object id types are no longer public.
+- [AUTHAPI-87] Method reload's registry and statistics are no longer public, apart from the calls woven into reloadable methods.
+- [AUTHAPI-87] The runtime driver no longer exposes its setup members, its server or its settings.
+- The `FindAssetsResult`, `FindGameObjectsResult` and `CreateGameObjectsResult` wrapper types.
+- [AUTHAPI-115] The pre-kebab-case parameter names `outputPath`, `since_session` and `group_by` are no longer accepted; older `unity` CLIs that send them get INVALID_COMMAND_ARGS.
+
+### Fixed
+
+- [AUTHAPI-123] The commands catalog reports the package version.
+- [AUTHAPI-123] The Multiplayer Play Mode and connectivity docs use current command names.
+- [AUTHAPI-100] Security fixes for STAR Process.
+- [UUM-157047] test run and test status now fail with a non-zero exit when filter_type is invalid, no tests match, or any test fails.
+- [AUTHAPI-121] `test cancel`, a synchronous `test run` timing out, and starting a new `test run` now stop the run in progress.
+- [AUTHAPI-121] `test status` now reports a synchronous `test run` that a domain reload interrupted, instead of no run.
+- [AUTHAPI-122] Eval no longer fails with an internal error after an eval with `internals` while analytics are on.
+- [UUM-160005] `capture game_view` now says when Play Mode had no new frame to draw, instead of silently returning the last frame.
+- [UUM-157054] `component set_field` accepts vectors, colors and rects as an array or an "x,y" string, not only as an object.
+- [UUM-157054] `component set_field` and `component get_fields` read and write [Serializable] structs and lists of them as JSON objects.
+- A command that stops because it was cancelled no longer logs an error.
+- [UUM-154463] Building with a Build Profile now builds that profile's scene list even when the profile is not active yet.
+- [AUTHAPI-39] A failed `test status` poll now includes the run's counts, failure messages and stack traces.
+- Method reload of a partial class whose reloaded method is not in the first declaration of the class in the file.
+- [AUTHAPI-114] `editor.playmode start` fails while scripts have compile errors instead of reporting that play mode was entered.
+- [AUTHAPI-114] A Multiplayer Play Mode clone no longer clears the main Editor's Run In Background override, so the project's value comes back after a scenario stops.
+
+### Security
+
+- [AUTHAPI-100] In the Editor, `script.methodreload reload` and `script run --mode hotpatch` now reject source files outside `Assets/` and the loaded packages.
+- [AUTHAPI-100] The Editor no longer writes its port descriptor when it can't restrict it to the current user; clients can't connect until that is fixed, and an error is logged.
+
+## [0.10.0-exp.1] - 2026-11-02
+
+### Added
+
+- [AUTHAPI-104] The Pipeline Runtime settings page warns that the runtime workflow is experimental and currently targets desktop Player builds only.
+- [EAD-2430] An importer that produces PNG previews of assets on demand, up to 512×512.
+- The Editor advertises the Pipeline protocol transport in its capabilities.
+- [MTT-16535] Add a top-level networking tag with a netcode subtag, and guidance on shipping commands from another package.
+- Command-reference.md.
+- [AUTHAPI-55] `editor status` reports the domain reload count and the Auto Refresh setting.
+- [UUM-159061] Window > Pipeline menu items to open the Pipeline Editor and Runtime settings pages.
+- [UUM-159061] A main toolbar toggle to start and stop the Pipeline Server, on Unity 6.3 and later.
+- Commands to record Profiler captures and take memory snapshots from the Editor or a connected Player.
+- [UUM-153627] `capture game_view` opens a Game view window when none is showing.
+- [UUM-153627] Camera captures include Screen Space - Overlay UI on URP and HDRP, controlled by a new `overlay` argument.
+- `capture editor_window` captures any open Editor window as drawn, found by title or type name.
+- `capture scene_view` takes a `source`: `camera` (default) renders the Scene view camera, `screen` captures the Scene window as drawn.
+- [AUTHAPI-112] A command's output can be formatted by the package and streamed to the `unity` CLI while the command runs, picked with `--format human|tsv|json`.
+- [AUTHAPI-101] new analytics to get more data about eval usage.
+- [AUTHAPI-101] diagnostics recent_analytics lists the last analytics events the Editor sent.
+- [MTT-15607] `multiplayer.role` commands to read and set multiplayer roles for the Editor, objects, build profiles and component types on Unity 6000.6+.
+
+### Changed
+
+- The Pipeline protocol's server exit codes now start at 100, leaving 0–99 to commands.
+- [AUTHAPI-74] Improve Async Eval.
+- [UUM-159061] Moved the Window > Pipeline menu into the main tools section of the Window menu.
+- [AUTHAPI-76] The Pipeline protocol transport returns the unity CLI's exit codes.
+- [UUM-157059] A relative capture `output-path` resolves from the project root instead of `Assets/`, an absolute path is accepted, and `savedPath` is absolute.
+- [AUTHAPI-112] `pipeline list_commands` and a bare group name list commands as the `unity` CLI lays them out, when the client asks for formatted output.
+- [AUTHAPI-112] `component get_fields` takes `detail=value` in place of `format=value`.
+- [AUTHAPI-112] `script run` lists a script's compile errors in its failure message.
+- [AUTHAPI-112] A command can no longer name a parameter format, json, fields, verbose or omit-nulls; the executor takes those options from a command line.
+- [DOCATT-11460] updating the samples page to make sure it matches the content model.
+- [AUTHAPI-119] The editor server's settings are now stored per user in UserSettings/, no longer in version-controlled ProjectSettings/; an existing settings file is moved there.
+- [AUTHAPI-119] An override from editor.playmode set_run_in_background now ends when the Editor quits, as documented.
+- [AUTHAPI-115] Command parameters are kebab-case, like the unity CLI's own options (--dry-run, --output-path); the old spellings are refused.
+- [AUTHAPI-115] On/off parameters are named enabled, files a command writes are output-path, and package add takes name.
+- [AUTHAPI-115] A structured request naming a parameter or key the command does not have is refused instead of ignored.
+- [AUTHAPI-115] Settings get results use the same keys as settings set, so a value read can be sent back.
+
+### Deprecated
+
+- `capture screenshot`; use `capture game_view` or `capture scene_view` with `output-path`.
+- [AUTHAPI-115] build run still accepts outputPath, console get since_session and pipeline list_commands group_by, as keys or flags, which released unity CLIs send; all are removed in 1.0.0.
+
+### Removed
+
+- [DOCATT-11505] removing the command index section from the index page.
+
+### Fixed
+
+- [UUM-157583] Fix editor closing in automated.
+- [UUM-153626] Fix editor closing in batchmode.
+- [UUM-157051] Fix editor closing in batchmode.
+- [UUM-156858] The Editor server no longer leaves a stale listener behind after a script reload, and keeps the same port.
+- [MTT-16498]`recompile` no longer reports success while a compile is still running.
+- [MTT-16496] Clones added with `editor.playmode add_player` now launch on Unity 6000.5 and newer, and a fourth clone is refused with an error.
+- [MTT-16497] `editor.playmode list_players` and `editor.playmode get_scenario_status` now list a scenario's players on Unity 6000.5 and newer.
+- [UUM-151576] The Pipeline Server now starts in Multiplayer Play Mode virtual players when a fixed port is set.
+- [UUM-159191] Fix warning when using Pipeline in a project with unity 6.7 or 7.0.
+- [UUM-150763] Test result callbacks no longer accumulate across test runs when domain reload is disabled.
+- [UUM-150763] Async test results now include tests that finished before a domain reload.
+- [UUM-150763] An async test run no longer gets a duplicate result collector on the first run after a recompile.
+- [UUM-153627] `capture game_view` works in batchmode: it opens a Game view on demand, and falls back to a camera capture, saying so in the result's message, when that view has no frame yet.
+- [AUTHAPI-119] Overriding Run In Background no longer writes the override into ProjectSettings.asset when the project is saved or the Editor quits.
+- [AUTHAPI-116] A quoted command name such as "test run" now runs the command instead of failing as not found.
+- [AUTHAPI-115] wait's on-met capture now writes its file and returns its inline image.
+
+## [0.9.1-exp.1] - 2026-10-22
+
+### Changed
+
+- `[CliCommand(name, description)]` reads a dotted name as group and name (`"animation.skeleton.set_bone"`), and is no longer obsolete.
+- `[CliCommand(description)]` infers the group from the declaring type's namespace and class, and the name from the method.
+
+### Fixed
+
+- UAL0010/UAL0013 AutoStaticsCleanup analyzer warnings when opening a project with Unity 7.0.
+- Building for Android, iOS or any other non-Standalone platform no longer throws `ArgumentException: Subtarget property is not available for the platform` in the Pipeline's pre-build step, which skipped baking the runtime settings into the build.
+
+## [0.9.0-exp.1] - 2026-09-22
+
+### Added
+
+- [AUTHAPI-82] A `list_build_platforms` command that lists the platforms a Build Profile can target.
+- [AUTHAPI-82] A `create_build_profile` command that creates a Build Profile asset for a platform.
+- [AUTHAPI-82] An `edit_build_profile` command that changes a Build Profile's scene list and scripting defines.
+- [AUTHAPI-84] Added new analytics data allowing cross reference between CLI events and Pipeline events.
+- [CLI-1432] `editor_set_run_in_background` keeps the game running while the Editor is unfocused; builds keep the project's own setting.
+- [CLI-1432] An "Ensure editor runs in background in PlayMode" setting under Project Settings > Pipeline > Editor.
+- [CLI-1432] `editor_status` and `/api/status` report Run In Background and whether the player loop is advancing while in Play mode.
+- [AUTHAPI-48] `/api/commands` can filter, group and index commands by group.
+- [AUTHAPI-75] The instance descriptor lists every way to connect to the instance.
+- [AUTHAPI-77] Every command accepts `--verbose` and `--omit-nulls` on the command line, shaping its result as the `verbose` and `omitNulls` request flags do.
+- [AUTHAPI-48] `[CliCommand(group, name, description)]` and `[CliGroupCommand(group, description)]` declare a command in a group.
+- The Editor accepts commands over the Pipeline protocol, on a loopback port it lists in its instance descriptor, as well as over HTTP.
+- `pipeline progress` and `pipeline list_commands` commands, which report the running command's progress and list the registered commands.
+- Project Settings > Pipeline > Editor > HTTP Service settings to turn off the Editor's HTTP server or pin its port.
+
+### Changed
+
+- AUTHAPI-81 simplify how a user can link with Pipeline for a Build. A single options available in the Project Settings take care of enabling pipeline for Dev build or for Release build.
+- Code Reload is now Method Reload. Attributes, namespaces, doc updated.
+- [AUTHAPI-48] Commands are grouped: run them as `unity command <group> <name>`; the old names no longer work.
+- [AUTHAPI-48] The first argument of `[CliCommand]` is now the command's group, and the name comes from the method.
+- [AUTHAPI-48] `CommandRegistry.RegisterCommand` takes the group and the name first.
+- [AUTHAPI-48] When two commands share a name, the package's own command is kept and the other is refused.
+- [AUTHAPI-75] The instance descriptor refreshes its heartbeat every 15 seconds and is replaced in one step, so it is never read half-written.
+- [AUTHAPI-75] In Play Mode, the runtime server is listed in the Editor's descriptor instead of writing its own file.
+- [AUTHAPI-58] Ensure timeouts are per command and that any command supporting timeout properly uses the --timeout switch to allow timeout overrides.
+- Moved the unity-pipeline agent skill out of the package to the repository root.
+- [AUTHAPI-77] The editor_status and test-status endpoints no longer wait for the running command to finish; editor_status gives up after 60 seconds if the main thread stays blocked.
+- [AUTHAPI-77] The limit of 100 waiting or running commands now counts synchronous `/api/exec` requests as well as jobs, and a request over it returns 429.
+- [AUTHAPI-77] A detached job with a missing or invalid argument is refused when it is submitted, instead of failing after it starts.
+- [AUTHAPI-48] A bare command name runs the `global` command of that name, including one named like a group.
+- `editor status` and `test status` answer at once while another command is running.
+
+### Deprecated
+
+- [AUTHAPI-48] `[CliCommand(name, description)]` registers the command in the `global` group; it still runs by its name alone.
+
+### Removed
+
+- [AUTHAPI-48] `CliCommand.RuntimeOnly`; tag the command `runtime` instead.
+- [AUTHAPI-77] The `GetBusyReason` and `OnCommandDone` hooks of `BasePipelineServer`, and the `CommandExecutionInfo` type they reported with.
+- [AUTHAPI-77] `/api/exec` replies no longer include `dialogsDuringExecution`; `/api/dialog` and `/api/status` still report open dialogs.
+
+### Fixed
+
+- `create_asset` and `find_assets` resolve short type names such as "Material" correctly on Unity 7.
+- [UUM-154017] An unknown command name suggests the closest match, or the commands starting with it, instead of listing every registered command.
+- [UUM-154657] Allow browser connection from localhost.
+- Paths starting with "assets/" or "packages/" in any casing are treated as project paths instead of being nested under the authoring root.
+- [UUM-154806] Entering Play Mode no longer logs errors when the Test Framework assembly cannot be loaded.
+- Add proper guidance if an old naming convention command is invoked.
+- [AUTHAPI-106] Update license agreement.
+- [SCP-2254] Unity pipeline package no longer fails the build when including development version of it into runtime builds when building development player with the release managed code variant. It will now only be included in debug, checked or instrumented managed code variants.
+
+### Security
+
+- The server refuses requests whose Host header is not its own 127.0.0.1 address, blocking DNS rebinding from a web page.
+
+## [0.8.0-exp.1] - 2026-09-22
+
+### Added
+
+- IL interpreter: delegates naming an interpreted class now run. Single-target only.
+- IL interpreter: `new string(char[])` and the `BitConverter` bit-casts are now callable.
+- `/api/commands?detail=tags` returns one row per tag with its command count instead of the commands; combining it with `group_by` or `sort=package` is refused.
+
+### Changed
+
+- [UUM-152774] `capture_game_view` now defaults to `source=screen` and works in Edit Mode; pass `source=camera` for the previous behaviour.
+- [UUM-153151] `[CliCommand]` and `[CliArg]` moved to the unconstrained `Unity.Pipeline.Attributes` assembly; reference it instead of `Unity.Pipeline` to declare commands.
+- [UUM-153151] `CommandRegistry` is now public, allowing dynamic registration. Discovery and caching stay internal.
+- The Player command surface is identified by the `runtime` tag instead of being hidden, so an Editor server lists those commands; `batch` still refuses them and no public signature changed.
+- Development player builds no longer get a generated code-reload `link.xml`; the project's own stripping level applies, and a push warns which referenced members are missing.
+- The bundled Roslyn compiler ships only to the Editor and desktop players; `reload_file` reports the platform as unsupported elsewhere.
+- The Editor and Runtime servers answer only requests addressed to `127.0.0.1`; dial the port by IP, not `localhost`.
+- [AUTHAPI-79] Samples moved to the separate `com.unity.pipeline.samples` package; add it to get them.
+- [UUM-152382] `simulate_key` and `simulate_pointer` now report whether the Input System is missing or excluded by Active Input Handling.
+- [AUTHAPI-66] The Editor server is configured from Project Settings > Pipeline > Editor, not an asset; the old menu item is gone and `EditorPipelineManager.asset` is not migrated.
+- A runtime settings file replaced by another process is picked up within 500 ms rather than on the next frame.
+- [AUTHAPI-43] The package is now made available under the Unity Terms of Service instead of the Unity Package Distribution License.
+
+### Fixed
+
+- [UUM-153645] Editing the Project Settings > Pipeline pages no longer marks the open scene as unsaved.
+- `RuntimePipelineDriver.Update` no longer allocates every frame in the Editor and Play Mode. Player builds were unaffected.
+- IL interpreter: correctness fixes to 64-bit values, struct copies, virtual dispatch, casts, `ToString`, delegates, parameter typing and malformed assemblies.
+- [UUM-152380] The package assembly no longer fails to compile with CS0234 on Unity 6000.3.0a1 through 6000.3.0a4.
+- [UUM-152630] The nine `*_status` commands return their payload as real JSON instead of a JSON string; the fields are unchanged, so a client no longer parses the result twice.
+- [UUM-152630] `build_status` reports a real `elapsedMs` while a build runs; it was always `0` outside UTC.
+- `get_lighting_settings` / `set_lighting_settings` now compile against Unity 6000.7+, where `LightingSettings.realtimeGI` became obsolete.
+- The occlusion-culling bake commands now compile against Unity 6000.7+, where `StaticOcclusionCulling` became obsolete. They keep working.
+- The runtime dev-server code is gated on `ENABLE_PROFILER` instead of the deprecated `DEVELOPMENT_BUILD` (UAC0009), so an instrumented non-development player build now includes it.
+- Code reload now binds targets applied from Edit Mode instead of reporting them all as missing.
+- A code-reloaded method with no dispatch target now names the cause instead of always blaming stale compiled code.
+- `codereload_status` and `cleanup_codereload` are now available on the Editor server, not only with a runtime driver.
+- [UUM-152953] Entering Play Mode no longer scans every loaded assembly with reflection to find `[CodeReload]` methods in the Editor; discovery now uses `TypeCache.GetMethodsWithAttribute`.
+
+### Security
+
+- The Editor and Runtime servers now bind to `127.0.0.1` instead of every interface; the port was previously reachable from the local network, though every request still required a loopback origin and the bearer token.
 
 ## [0.7.0-exp.1] - 2026-09-10
 
@@ -41,6 +310,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0-exp.1] - 2026-08-31
 
 ### Changed
+
 - Hot reload is now called **code reload** throughout. The attributes are `[CodeReload]`, `[OnCodeReload]` and `[CodeReloadOverrideMethod]` in namespace `Unity.Pipeline.CodeReload`; the registry is `CodeReloadRegistry`; the commands `hotreload_status` and `cleanup_hotreload` are now `codereload_status` and `cleanup_codereload` (tag `scripts/codereload`); the sample lives under `Samples~/CodeReload`; the documentation page is `code-reload.md`. The watcher and the folder push now pick up `.cs` files that mention `CodeReload` instead of `HotReload`. The `[HotReload]` family no longer exists, so user code must be updated.
 - [AUTHAPI-49] `BasePipelineServer.OnTransactionProcessed(requestJson, responseJson)` is replaced by `OnCommandDone(in CommandExecutionInfo)`, which also carries the command that ran, whether it succeeded, and how long it took. A detached job now reports when it actually completes, not only when its job handle was returned.
 - [UUM-149580] Reorganized the Pipeline Runtime settings page (Project Settings > Pipeline > Runtime) into "Server" and "Runtime Behavior" groups, moved the status/security HelpBox to the top, and added an always-visible feature description when there's nothing to warn about. All fields except Max Work Items Per Frame are now read-only while in Play Mode, since edits to them would silently not apply until the next Play session or build; Max Work Items Per Frame stays live-editable — `RuntimePipelineDriver` polls it fresh every frame (cheaply, gated on the settings file's timestamp), matching the pre-redesign component's behavior for that field.
@@ -54,9 +324,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [AUTHAPI-59] `RuntimePipelineConfigEditor`, `RuntimePipelineSettingsProvider`, `PushEnvelope`, `PushVerifier`, `PushVerifyStatus`, `RotatingFileBackup`, and the `Unity.Pipeline.Telemetry` eval-usage helper types are now `internal` instead of `public` — same rationale: `[CustomEditor]`/`[SettingsProvider]` discovery is reflection-based, and none of these are referenced outside the package.
 
 ### Removed
+
 - The separate-override-file hot reload workflow: the `reload_file_override` command, the `[HotReloadWithOverrides]` attribute, `HotReloadHelper`, and the `HotReload_WithHelpers` sample. Tag methods `[HotReload]` and edit them in place with `reload_file` instead (see `Documentation~/hot-reload.md`). The unused `[HotReloadableComponent]`, `[HotReloadComponent]` and `[HotReloadTarget]` attributes are gone too.
 
 ### Fixed
+
 - Code reload: a `var` local whose inferred type is nested in the reloaded class (`var inp = new BufferedInput { ... }`) no longer fails to compile with "The type name 'var' does not exist in the type ..."; a `using` alias for such a type is left alone too.
 - Code reload: when a reload fails to compile, each diagnostic now names the user's file and line, the compiler error code, and the generated line that failed, and the full generated source is written to `Temp/CodeReload/<assembly>.failed.cs` for inspection.
 - Code reload in the Editor no longer depends on the runtime Pipeline server being enabled. `[CodeReload]` targets were only discovered by the runtime driver, which is not created when `enableInBuilds` is off (the default), so an in-editor reload compiled but bound 0 methods with a misleading "added after the running build" reason. Entering Play Mode now registers the targets either way, and an empty registry is reported as such.
@@ -94,29 +366,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.0-exp.1] - 2026-08-10
 
 ### Added
+
 - [CLI-488] New `GET /api/progress` endpoint reporting the currently executing command's progress, served off the main thread so it responds even during a blocking command. Command authors report via `CliProgress.Report(...)` or `CliEditorProgress.DisplayProgressBar`; `UnityEditor.Progress` items are mirrored automatically. Powers live progress bars in the `unity` CLI. (with CLI-335)
 - [CLI-335] Detached command jobs: `POST /api/exec` with `"job": true` runs in the background and returns a job id immediately; poll `GET /api/job?id=…` for state/progress/result. `POST /api/job/cancel` cancels a queued job or requests cooperative cancellation of a running one via the new `PipelineCancellation` API. Results are retained for 1 hour / last 100 jobs.
 - [CLI-488] New `audit`/`audit_status` commands: run a Project Auditor static-analysis scan and poll it, producing an issue CSV. Works via reflection so the package still runs without Project Auditor installed; reports `unavailable` with install guidance when analysis rules are missing.
 - [AUTHAPI-35] Report `settling` on `/api/status` and reject main-thread commands with `503 Server Busy` while the Editor is still importing/compiling after a cold start. Background commands (`recompile_status`, `package_status`, `console`, `editor_status`) stay servable throughout.
 
 ### Changed
+
 - [CLI-335] Raised the `eval` timeout cap from 30 seconds to 24 hours.
 - [CLI-335] The HTTP server now processes requests concurrently — `/api/status` and `/api/progress` answer immediately even during a long-running command. Command execution itself remains strictly serialized.
 - [CLI-335] Hardening: a command's own timeout (not a fixed 60s) governs `/api/exec`'s wait; `editor_status`/`test_status` queue behind the exec gate; progress/job state is scoped per server instance; detached jobs are capped at 100 concurrent (further submissions get `429`).
 
 ### Fixed
+
 - Fixed `executedAt` returning a zero-value instead of the actual execution time for `eval`/`eval_file`, `hot-reload`, and `run_tests`/`test_status`.
 - [UUM-148802] Fixed `get_console_logs`/`clear_console`/`console` losing console capture after exiting Play Mode by re-subscribing to Unity's log callback on every play-mode transition.
 - [UUM-148605] `set_autotick`'s enabled/interval state now persists across domain reloads via SessionState. Added a `persist` flag (default `true`) to opt out.
 - [UUM-149016] Fixed `InvalidOperationException`s after repeated `run_tests` runs caused by a stale `TestResultCollector` still registered with Unity's TestRunnerApi.
 
 ## [0.4.0-exp.1] - 2026-07-23
+
 - Persist the pipeline server auth token across editor domain reloads so long-lived clients (MCP/IDE) no longer get `401` after a recompile. (CLI-412)
 - `capture_game_view` gains a `source` parameter: `camera` (default, unchanged) or `screen`. `source=screen` captures the composited game view backbuffer so Screen Space - Overlay UI (HUDs, menus) is included — the camera path never sees overlay canvases. Screen capture requires Play Mode; in Edit Mode it returns a clear error. (AUTHAPI-10)
 - `capture_game_view`/`capture_scene_view` with `save_path` now return a path-only result (no base64) so agent tool results stay small; pass `include_inline_image=true` for the old behavior. Add `max_resolution` to cap the inline image size. (AUTHAPI-8)
 - Object-reference string handles now accept authoring-root-relative asset paths (e.g. `Materials/Floor.mat`, not just `Assets/Materials/Floor.mat`): a relative string with a file extension is treated as an asset path and normalized under the authoring root, and a failed lookup now reports every strategy tried instead of a misleading hierarchy-path-only error. (AUTHAPI-9)
 
 ## [0.3.1-exp.1] - 2026-07-16
+
 - Update docs
 
 ## [0.3.0-exp.1] - 2026-07-13
