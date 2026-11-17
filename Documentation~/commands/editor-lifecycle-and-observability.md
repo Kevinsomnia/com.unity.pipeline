@@ -104,6 +104,56 @@ Keep the editor ticking while unfocused by forcing EditorApplication.SignalTick 
 
 Use `persist=false` for a change you only want in effect until the next unrelated recompile — e.g. a short profiling run at `interval-ms=0` (pegs a CPU core) or a one-off test/CI script — so it can't outlive its purpose and silently burn CPU for the rest of the session. Leave `persist` at its default `true` for a setting you want to remain in effect across recompiles, such as the normal always-on 16ms tick.
 
+### `console get`
+Get captured Unity console output (supports tail, level filtering, and follow via a cursor).
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `tail` | no | `100` | Maximum number of most-recent entries to return |
+| `level` | no | `log` | Minimum severity to include: log | warn | error |
+| `since` | no | `-1` | Cursor: only return entries newer than this seq. Use the 'cursor' from a previous response to follow. |
+| `since-session` | no | `–` | Session the `since` cursor came from: pass the `session` from a previous response. A cursor from another session is refused and the tail returned with `reset=true`. |
+
+**Returns:** `ConsoleLogResponse`, one result: its entries travel with the `cursor` and `session` that follow them.
+**Notes:** `MainThreadRequired = false`.
+
+A cursor is only meaningful paired with the `session` that issued it. Sequence numbers restart from
+zero when the Editor restarts (the buffer is persisted under `Temp/`, which Unity deletes at every
+launch), so a cursor from an earlier session names different entries. Always echo `session` back as
+`since-session`; when the pair cannot be honored the response sets `reset=true`, returns the tail
+instead of nothing, and gives you a fresh `cursor`/`session` to adopt.
+
+Beyond the entries, the response carries:
+
+- `counts` — errors/warnings/logs the buffer currently retains, before the level filter and `tail`.
+- `groundTruth` — what the Editor itself reports: `compilationFailed`, `compiling`, the Editor
+  console's own `consoleErrors`/`consoleWarnings`/`consoleLogs`, whether the buffer has been
+  `seeded` from the console's store, and `ageMs` for how stale the sample is.
+
+`groundTruth.consoleErrors` exceeding `counts.error` means the Editor console is showing entries the
+buffer does not hold. That is expected for output produced before the package was first imported;
+otherwise it is the signal that something was missed.
+
+### `console status`
+Console ground truth and buffer counters without pulling entries: compile-failure flag, Editor
+console counts, and the buffer's retained counts and cursor.
+
+No parameters.
+
+**Returns:** `ConsoleLogResponse` with an empty `entries` array.
+**Notes:** `MainThreadRequired = false`. Cheap enough to poll in a loop while a compile runs; use
+`console get` when you want the entries themselves.
+
+### `console clear`
+Clear the captured log buffer and the Unity Editor console.
+
+No parameters.
+
+**Returns:** `{ cleared: true }`
+**Notes:** Editor compile errors are logged as sticky entries, which Unity's own clear skips, so they remain in the Console window until the next compile completes.
+Clearing keeps the cursor, so a client following `console get` sees `dropped=true` on its next poll
+rather than silently skipping the window that was cleared.
+
 ### `diagnostics get_performance`
 Read render, memory, and frame-timing stats (structured, read-only).
 
@@ -144,58 +194,6 @@ No parameters.
 
 The CSV columns are `Category, Severity, Areas, Description, RelativePath, Line, DescriptorId, Recommendation`;
 only diagnostics (things to fix) are emitted, not raw inventory rows.
-
-### `diagnostics report_evals`
-Aggregate the local eval-usage telemetry into a ranked report: API fingerprint frequency, one-liner percentage, error rate, and command-coverage suggestions (read-only). See [Eval usage telemetry](#eval-usage-telemetry) below.
-
-| Parameter | Required | Default | Description |
-|-----------|----------|---------|-------------|
-| `top` | no | `50` | Maximum entries in each ranked list: the fingerprint ranking and the uncovered patterns suggested as commands. Accepted range: 0 or greater; negative values fall back to the default. |
-
-**Returns:** `EvalUsageReport`
-**Notes:** `MainThreadRequired = false` (stays servable while the Editor is settling). Reads `<project>/Library/Pipeline/eval-usage.jsonl` merged with the rotated `eval-usage.old.jsonl` (oldest first), so the report covers the full retained history — bounded to roughly 2× the size cap. Returns a zeroed report if no evals have been recorded. The report's `distinctFingerprints` field carries the uncapped total of distinct fingerprints so truncation of the ranked list is always visible; coverage suggestions are computed from the full ranking, not the capped list.
-
-## Eval usage telemetry
-
-The `script eval` command is the workhorse of autonomous agent sessions, but it is opaque: raw C# through the protocol, unauditable, and hard to displace with typed commands without knowing what agents actually run. This telemetry closes that loop by recording, **locally**, what each eval does — so the [eval-displacement epic (AUTHAPI-24)](https://jira.unity3d.com/browse/AUTHAPI-24) can be triaged from data instead of anecdotes.
-
-### What is recorded, and where
-
-Every `script eval` invocation appends one JSON object (one line, JSONL) to `<project>/Library/Pipeline/eval-usage.jsonl`:
-
-| Field | Meaning |
-|-------|---------|
-| `time` | ISO-8601 UTC timestamp. |
-| `command` | The command that ran: `script eval` (records written before 1.0 may name `script eval_file`). |
-| `success` / `error` | Whether it succeeded; short error category on failure. |
-| `payloadLength` / `lineCount` | Size/shape of the eval body. |
-| `executionTimeMs` | How long it took. |
-| `classification` | `single-expression` (a one-liner: one invoke / read / assignment) or `statements` (multi-statement bodies, e.g. polling loops, bulk setup). |
-| `fingerprints` | The top-level member-access paths from the syntax tree — e.g. `AssetDatabase.Refresh`, `PlayerSettings.SetScriptingBackend`, `Object.FindFirstObjectByType<T>`, `MatchManager.Instance.State`. Rendering is a strict whitelist: the only source text that can appear in a fingerprint is an identifier, type name, or member name. Literals, interpolated strings, and any other expression form are replaced by the neutral `<expr>` placeholder (`"…".Length` records as `<expr>.Length`); object creations record as `new TypeName` (constructor arguments never appear); casts unwrap to the inner expression; generic type arguments normalise to `<T>`. A fingerprint that would be nothing but the placeholder is dropped. |
-| `source` | The raw eval source — **absent by default**; present only when the opt-in below is enabled, and truncated at 64 K characters with an explicit `…[truncated]` marker (`payloadLength` still reports the full length). |
-
-**Local-first, privacy-first, editor-only.** Nothing is transmitted off the machine, and nothing is recorded outside the Editor: player builds — including development players, where eval itself is available — never write telemetry (recording compiles to a no-op there). The fingerprint is derived from the C# syntax tree, so the log captures *which APIs* agents reach for without capturing *what data* they operate on. Conditional-access chains (`a?.B.C`) are fingerprinted with `?.` normalised to `.` so they rank with their unconditional form. The fingerprint deliberately undercounts a few forms (arguments nested inside a chain's receiver call, bare object creations) — see the `EvalUsageFingerprinter` class doc for the full blind-spot list before treating absence as proof of non-use.
-
-**Zero eval latency.** Recording is fire-and-forget: when an eval completes, the source and outcome plus the current settings are snapshotted, and the parse → fingerprint → append runs on a background thread from that snapshot — the eval response is never delayed by telemetry. The JSONL is bounded by a size cap and rotates to `eval-usage.old.jsonl`; the rotated file is merged back into `diagnostics report_evals`, so retained history is bounded to roughly 2× the cap.
-
-### Settings
-
-Configured in **Project Settings > Pipeline > Editor**, which **Window > Pipeline > Editor Settings...** opens directly. Edits apply live, and the stored values are re-applied on every server start:
-
-- **Eval Telemetry Enabled** (default on) — master switch. When off, nothing is recorded (and, as always, nothing is transmitted).
-- **Store Eval Source** (default off) — the explicit opt-in to also persist the raw eval `source` in each record, for local debugging only.
-
-### The feedback loop: report → backlog triage
-
-Run `diagnostics report_evals` to aggregate the log into an `EvalUsageReport`:
-
-- **Ranked fingerprints** with counts — what agents actually eval, most-used first.
-- **One-liner percentage** and **error rate** — the shape of eval usage (the evidence base for AUTHAPI-24 is that ~80% of eval calls are one-liners).
-- **Coverage suggestions** — each fingerprint is cross-referenced against the live command catalog:
-  - `covered`: patterns already served by an existing command (e.g. `PlayerSettings.SetScriptingBackend` → `settings.player set`) — these are habit, and should move off eval.
-  - `topUncovered`: the highest-frequency patterns with no covering command (e.g. `AssetDatabase.Refresh` → proposed `refresh_assets`) — these are the next typed commands to build ([AUTHAPI-17](https://jira.unity3d.com/browse/AUTHAPI-17)).
-
-This turns backlog triage into a lookup: "12× `AssetDatabase.Refresh`, no command → build it; 60× state-read loops → `job wait`". Re-run across sessions to demonstrate eval's shrinking share as typed commands land.
 
 ### `authoring get_root`
 Get the base folder (under Assets/) that bare authoring paths resolve against.

@@ -96,12 +96,12 @@ Cancel an async wait.
 
 ## Migration: replace a client polling loop with one call
 
-Before — an agent screenshots a match-end screen by polling with `script eval` (dozens of round-trips, and the 2-second screen is easy to miss):
+Before — an agent screenshots a match-end screen by polling the game state from the client (dozens of round-trips, and the 2-second screen is easy to miss):
 
 ```
 # ~60 client round-trips, each ~1–2s:
 loop:
-  state = script eval "MatchManager.Instance.State"     # read
+  state = <read MatchManager.Instance.State>            # read
   if state == "Ended": break
   sleep 1                                          # client-side sleep
 capture game_view --source screen --output-path Screenshots/victory.png

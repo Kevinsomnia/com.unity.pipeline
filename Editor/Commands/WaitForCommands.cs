@@ -17,7 +17,7 @@ namespace Unity.Pipeline.Editor.Commands
     /// Server-side condition waiting (AUTHAPI-25): <c>wait_for</c> blocks until a runtime/editor
     /// member condition holds — evaluated per editor frame on the main thread — then optionally acts
     /// in that same frame (<c>on-met.capture</c>/<c>pause</c>). This replaces the dominant agent
-    /// anti-pattern of client-side polling loops (read a value via eval, sleep in the client, repeat),
+    /// anti-pattern of client-side polling loops (read a value, sleep in the client, repeat),
     /// which is slow and can miss short-lived states across client round-trips.
     ///
     /// The wait runs off the main thread (<c>MainThreadRequired = false</c>) and marshals each poll

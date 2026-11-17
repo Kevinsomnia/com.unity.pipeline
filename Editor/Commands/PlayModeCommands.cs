@@ -91,7 +91,7 @@ namespace Unity.Pipeline.Editor.Commands
         /// the override and restores the project's own value, unless the "Ensure editor runs in
         /// background in PlayMode" project setting is still forcing it on right now. A build always
         /// uses the project's own value regardless of either — see
-        /// <see cref="BuildProcessors.PipelineRuntimeBuildProcessor"/>.
+        /// <see cref="RunInBackgroundBuildGuard"/>.
         /// </summary>
         [CliGroupCommand(Group,
             "Override the project's Run In Background Player Setting, recording enough state to restore it later and to keep it out of builds",

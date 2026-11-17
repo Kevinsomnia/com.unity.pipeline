@@ -78,7 +78,7 @@ namespace Unity.Pipeline.Editor.Commands
         /// assembly can leave the count unchanged while still making a previously-unresolvable name
         /// resolvable). A failed scan is only re-attempted once this changes: within a wait's
         /// lifetime (waits don't survive domain reloads) the only way an unresolvable name becomes
-        /// resolvable is a newly loaded assembly (e.g. <c>run_script</c>/<c>eval</c> loading one).
+        /// resolvable is a newly loaded assembly.
         /// Without this, a <c>tolerate-missing</c> wait on a never-resolving path would repeat the
         /// whole-appdomain scan every poll. Null means "never scanned" — distinct from any signature
         /// value, including a coincidental 0 — so the very first call always rescans.
@@ -124,9 +124,7 @@ namespace Unity.Pipeline.Editor.Commands
     internal static class WaitConditionEvaluator
     {
         // PUBLIC members only, deliberately: wait conditions observe the same surface any C#
-        // consumer of the API sees. Reading private/internal state by name would let the `wait`
-        // tag expose internals below eval's capability gate (a host can disable eval but allow
-        // wait) — anyone who genuinely needs private state has eval/run_script on this server.
+        // consumer of the API sees, rather than becoming a way to read private state by name.
         private const BindingFlags MemberFlags = BindingFlags.Public;
 
         /// <summary>Convenience overload for one-shot reads (tests): builds a throwaway plan.</summary>
@@ -449,9 +447,8 @@ namespace Unity.Pipeline.Editor.Commands
         /// <summary>
         /// Identity-based signature of a loaded-assembly set: combines each assembly's own
         /// (identity) hash code, not just the set's <c>Count</c>. An unload-and-load-of-a-different-
-        /// assembly (e.g. a hot-reloaded script assembly) can leave the count unchanged while
-        /// swapping every member of the set — a count-only gate would then never re-attempt a scan
-        /// that just became resolvable.
+        /// assembly can leave the count unchanged while swapping every member of the set.
+        /// A count-only gate would then never re-attempt a scan that just became resolvable.
         /// </summary>
         private static long AssemblySetSignature(IReadOnlyList<Assembly> assemblies)
         {

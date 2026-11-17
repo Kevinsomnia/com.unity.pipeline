@@ -4,8 +4,8 @@ uid: index
 
 # Pipeline Documentation
 
-`com.unity.pipeline` lets a client — CLI, CI, or an agent — drive a running Unity Editor (or a
-development Player) over a local HTTP API by executing registered commands.
+`com.unity.pipeline` lets a client — CLI, CI, or an agent — drive a running Unity Editor over a
+local HTTP API by executing registered commands.
 
 ## Guides
 
@@ -15,9 +15,6 @@ development Player) over a local HTTP API by executing registered commands.
 | [Creating authoring commands](authoring-commands.md) | Building content-authoring commands: the authoring root sandbox, `ObjectRef` in / `AuthoringResult` out, and undo grouping — with a worked example for a new content type. |
 | [Safety & mutations](safety-and-mutations.md) | Conventions shared by state-changing commands: the `confirm`/`dry-run` gate, Undo grouping via `AuthoringUndoScope`, and the path sandbox. |
 | [Connectivity](connectivity.md) | How servers bind the loopback address, the port ranges, the port/descriptor file, and the bearer-token auth workflow. |
-| [Runtime connection & setup](runtime-setup.md) | Running the server in a Player via Project Settings → Pipeline → Runtime, and how the build gating works. |
-| [Reloading code](method-reload.md) | Updating `[MethodReload]` methods in a running game: the `Assembly.Load` and interpreter backends, supported changes, the watcher, and how the woven dispatch works. |
-| [Scene Preview](scene-preview.md) | Building a content archive for any asset on demand and loading it in a player: the preview build profile and preview assemblies settings, `PreviewSceneArtifactImporter`, and `ContentArchiveLoader`. |
 | [Tests architecture](testing.md) | Writing command tests via `PipelineClient` (over HTTP) and via direct command calls. |
 | [Analytics](analytics.md) | The three usage events the Editor server reports, what each field means, and what is deliberately not collected. |
 
@@ -95,8 +92,6 @@ Every available command, grouped by area. Each entry is the command as typed on 
 | [`script attach`](commands/scripts.md#script-attach) | Attach a MonoBehaviour by type / asset. |
 | [`component set_field`](commands/scripts.md#component-set_field) | Set a serialized field on a component / asset. |
 | [`component get_fields`](commands/scripts.md#component-get_fields) | Read serialized fields. |
-| [`script eval`](commands/scripts.md#script-eval) | Compile and run a C# script, inline or from a file, with `await` support. Editor and Player. |
-| [`script run`](commands/scripts.md#script-run) | Compile a project `.cs` file in memory (no domain reload) and run a named static entry point — the builder-pattern path for bulk construction. |
 
 ### Animation commands
 
@@ -163,7 +158,6 @@ Every available command, grouped by area. Each entry is the command as typed on 
 | [`capture game_view`](commands/capture.md#capture-game_view) | Capture the game view to a PNG (base64). |
 | [`capture scene_view`](commands/capture.md#capture-scene_view) | Render the Scene View to a PNG (base64). |
 | [`capture editor_element`](commands/capture.md#capture-editor_element) | Capture a UI Toolkit element from an EditorWindow (6000.7+). |
-| [`capture runtime_element`](commands/capture.md#capture-runtime_element) | Capture a UI Toolkit element from a runtime panel (6000.7+). |
 
 ### Build, compilation & test commands
 
@@ -205,8 +199,6 @@ Every available command, grouped by area. Each entry is the command as typed on 
 | [`settings.player set`](commands/project-settings.md#settingsplayer-set) | Change PlayerSettings (needs confirm). |
 | [`settings.quality get`](commands/project-settings.md#settingsquality-get) | Read QualitySettings. |
 | [`settings.quality set`](commands/project-settings.md#settingsquality-set) | Change QualitySettings (needs confirm). |
-| [`settings.runtime_pipeline get`](commands/project-settings.md#settingsruntime_pipeline-get) | Read Pipeline Runtime settings (enableInDevelopmentBuilds, enableInReleaseBuilds, port, enableAuditLogging, autoStart, maxWorkItemsPerFrame). |
-| [`settings.runtime_pipeline set`](commands/project-settings.md#settingsruntime_pipeline-set) | Change Pipeline Runtime settings. |
 | [`settings.tags_layers get`](commands/project-settings.md#settingstags_layers-get) | Read tags and layers. |
 | [`settings.tags_layers set`](commands/project-settings.md#settingstags_layers-set) | Add / remove tags, name layers (needs confirm). |
 | [`settings.time get`](commands/project-settings.md#settingstime-get) | Read Time settings. |
@@ -236,10 +228,12 @@ Every available command, grouped by area. Each entry is the command as typed on 
 | [`editor invoke_menu`](commands/editor-lifecycle-and-observability.md#editor-invoke_menu) | Execute (or list) Editor menu items. |
 | [`editor quit`](commands/editor-lifecycle-and-observability.md#editor-quit) | Quit the Editor, saving or discarding unsaved changes. |
 | [`editor set_auto_tick`](commands/editor-lifecycle-and-observability.md#editor-set_auto_tick) | Keep the editor ticking while unfocused. |
+| [`console get`](commands/editor-lifecycle-and-observability.md#console-get) | Read captured console output. |
+| [`console status`](commands/editor-lifecycle-and-observability.md#console-status) | Console counters and compile-failure flag, without the entries. |
+| [`console clear`](commands/editor-lifecycle-and-observability.md#console-clear) | Clear the console / log buffer. |
 | [`diagnostics get_performance`](commands/editor-lifecycle-and-observability.md#diagnostics-get_performance) | Read render / memory / frame stats. |
 | [`diagnostics run_audit`](commands/editor-lifecycle-and-observability.md#diagnostics-run_audit) | Run a Project Auditor scan, producing a CSV of issues. |
 | [`diagnostics audit_status`](commands/editor-lifecycle-and-observability.md#diagnostics-audit_status) | Poll the audit scan; returns the CSV path + issue count. |
-| [`diagnostics report_evals`](commands/editor-lifecycle-and-observability.md#diagnostics-report_evals) | Ranked report of local eval-usage telemetry + command-coverage suggestions. |
 | [`authoring get_root`](commands/editor-lifecycle-and-observability.md#authoring-get_root) | Get the authoring-root folder. |
 | [`authoring set_root`](commands/editor-lifecycle-and-observability.md#authoring-set_root) | Set the authoring-root folder. |
 
@@ -291,27 +285,6 @@ Every available command, grouped by area. Each entry is the command as typed on 
 | [`multiplayer.role set_build`](commands/multiplayer-roles.md#multiplayerrole-set_build) | Set the role a build profile builds for. |
 | [`multiplayer.role list_component_types`](commands/multiplayer-roles.md#multiplayerrole-list_component_types) | List component types kept for specific roles project-wide. |
 | [`multiplayer.role set_component_type`](commands/multiplayer-roles.md#multiplayerrole-set_component_type) | Keep a component type for specific roles project-wide. |
-
-### Runtime commands
-
-| Command | Description |
-|---------|-------------|
-| [`runtime status`](commands/runtime.md#runtime-status) | Runtime application status. |
-| [`runtime quit`](commands/runtime.md#runtime-quit) | Quit the application. |
-| [`runtime set_target_frame_rate`](commands/runtime.md#runtime-set_target_frame_rate) | Set the target frame rate. |
-| [`runtime set_time_scale`](commands/runtime.md#runtime-set_time_scale) | Set the time scale. |
-| [`runtime simulate_key`](commands/runtime.md#runtime-simulate_key) | Simulate a keyboard event (Input System). |
-| [`runtime simulate_pointer`](commands/runtime.md#runtime-simulate_pointer) | Simulate a pointer event (Input System). |
-| [`console write`](commands/runtime.md#console-write) | Write a message to the Unity console. |
-| [`console get`](commands/runtime.md#console-get) | Read captured console output. |
-| [`console status`](commands/runtime.md#console-status) | Console counters and compile-failure flag, without the entries. |
-| [`console clear`](commands/runtime.md#console-clear) | Clear the console / log buffer. |
-| [`script.methodreload reload`](commands/runtime.md#scriptmethodreload-reload) | Apply [MethodReload] edits from a file. |
-| [`script.methodreload reload_editor`](commands/runtime.md#scriptmethodreload-reload_editor) | Same, on the IlInterpreter backend (IL2CPP-safe). |
-| [`script.methodreload reload_player`](commands/runtime.md#scriptmethodreload-reload_player) | Compile in the Editor and push [MethodReload] edits to connected players (IL2CPP-safe). |
-| [`script.methodreload status`](commands/runtime.md#scriptmethodreload-status) | Method reload registry status. |
-| [`script.methodreload generate_link_xml`](commands/runtime.md#scriptmethodreload-generate_link_xml) | Generate the method-reload `link.xml` for IL2CPP device builds. |
-| [`script.methodreload cleanup`](commands/runtime.md#scriptmethodreload-cleanup) | Clear old method reload DLLs / registry. |
 
 ### Pipeline commands
 

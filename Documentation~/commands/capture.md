@@ -1,6 +1,6 @@
 # Capture commands
 
-Commands that render a camera, the Scene View, or a UI Toolkit element to a PNG and return it base64-encoded so an agent can "see" the editor (or a running player) without a display.
+Commands that render a camera, the Scene View, or a UI Toolkit element to a PNG and return it base64-encoded so an agent can "see" the editor without a display.
 
 ### `capture game_view`
 Render the game view to a PNG. Returns it inline as base64, unless `output-path` is set — then the result is **path-only** (no base64) so agent tool results stay small; pass `include-inline-image=true` to get both.
@@ -80,18 +80,5 @@ Capture a UI Toolkit VisualElement (by selector) from an EditorWindow to a PNG; 
 
 **Returns:** `object` — `{ selector, source, path, width, height, encoding, base64, bytes }`. A blank `window` or `selector` exits `InvalidUsage`; a window or element that matches nothing exits `NotFound`; a capture that fails exits `Failed`, with the reason on stderr.
 **Notes:** `MainThreadRequired = true`. Unity 6000.7+ only.
-
-### `capture runtime_element`
-Capture a UI Toolkit VisualElement (by selector) from a live runtime panel (UIDocument or PanelRenderer) to a PNG; returns path + base64.
-
-| Parameter | Required | Default | Description |
-|-----------|----------|---------|-------------|
-| `panel` | no | `–` | Name of the target panel: matches the PanelSettings asset name or the host GameObject name (UIDocument or PanelRenderer). Optional when exactly one panel exists. |
-| `selector` | yes | `–` | Element selector: '#name', '.class', a type name (e.g. Button), descendant (space) / child ('>') chains, optional pseudo-states (:checked,:hover,:focus,:active,:enabled,:disabled,:not(...)). |
-| `output-path` | no | `–` | Output PNG path (absolute, or relative to Application.persistentDataPath). Defaults to a timestamped file under Application.persistentDataPath. |
-
-**Returns:** `{ selector, source, path, width, height, encoding, base64, bytes }`: the element's PNG, `base64`-encoded, and the `path` it was written to.
-**Errors:** on stderr, with a non-zero exit code: `InvalidUsage` for an empty `selector`, or no `panel` while several panels exist; `NotFound` when there is no live panel, no panel of that name, or no element matching the selector; `Failed` when the panel has no root yet or the capture fails.
-**Notes:** `MainThreadRequired = true`, tagged `runtime`. Unity 6000.7+ only.
 
 See [Creating commands](../creating-commands.md) and [Connectivity](../connectivity.md).

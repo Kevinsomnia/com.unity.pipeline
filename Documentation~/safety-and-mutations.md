@@ -92,13 +92,9 @@ path the user can access:
 | Command | Parameter |
 |---|---|
 | `asset import` | `source` (the destination `path` is confined) |
-| `capture editor_element`, `capture runtime_element` | `output` |
+| `capture editor_element` | `output` |
 | `diagnostics run_audit` | `output` |
 | `build run` | `outputPath` |
-| `script eval`, `script run` | `file` |
-| `script.methodreload reload_player` | `filename` |
-
-`script.methodreload reload` only accepts files under `Assets/` or a loaded package.
 
 ### For command authors
 

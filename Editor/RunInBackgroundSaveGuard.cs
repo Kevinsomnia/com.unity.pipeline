@@ -12,7 +12,7 @@ namespace Unity.Pipeline.Editor
     /// Just before ProjectSettings.asset is written, puts the project's own value back
     /// (<see cref="PipelineServerStartup.RestoreProjectRunInBackground"/>), then re-applies the
     /// override on the next Editor update, once the save is done. Same restore-then-reapply as
-    /// <see cref="BuildProcessors.PipelineRuntimeBuildProcessor"/> does around a build.
+    /// <see cref="RunInBackgroundBuildGuard"/> does around a build.
     /// </summary>
     class RunInBackgroundSaveGuard : AssetModificationProcessor
     {

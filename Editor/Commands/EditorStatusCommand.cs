@@ -70,13 +70,12 @@ namespace Unity.Pipeline.Editor.Commands
             return "ready";
         }
 
-        /// <summary>
-        /// Get the Auto Refresh preference (Preferences > Asset Pipeline). Reads the live value, so
-        /// it reflects the method reload watch turning Auto Refresh off while it runs.
-        /// </summary>
+        private const string AutoRefreshModePref = "kAutoRefreshMode";
+
+        /// <summary>Get the Auto Refresh preference (Preferences > Asset Pipeline).</summary>
         internal static string GetAutoRefreshMode()
         {
-            switch (EditorPrefs.GetInt(EditorMethodReloadWatcher.AutoRefreshModePref, 1))
+            switch (EditorPrefs.GetInt(AutoRefreshModePref, 1))
             {
                 case 0:
                     return "disabled";

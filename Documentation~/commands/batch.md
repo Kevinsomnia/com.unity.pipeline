@@ -1,8 +1,8 @@
 # Batch command
 
-The `job batch` command runs several existing pipeline commands in a single request, with cross-operation result references, atomic Undo, and dry-run validation. It exists to collapse the round-trips of a "create → add components → wire fields" job (otherwise 10–90 sequential calls) into one request, and to add what `eval` structurally lacks: **transactionality and rollback**, so a failure mid-way never leaves partial state on a user-owned scene.
+The `job batch` command runs several existing pipeline commands in a single request, with cross-operation result references, atomic Undo, and dry-run validation. It exists to collapse the round-trips of a "create → add components → wire fields" job (otherwise 10–90 sequential calls) into one request, and to add **transactionality and rollback**, so a failure mid-way never leaves partial state on a user-owned scene.
 
-**Scope guard:** `job batch` is transactional object CRUD with references. It intentionally has **no** `invoke`/loop/conditional op types — arbitrary logic belongs in code-on-disk (`script run`/`script eval`), not in JSON. This keeps the command surface auditable and allowlistable.
+**Scope guard:** `job batch` is transactional object CRUD with references. It intentionally has **no** `invoke`/loop/conditional op types. This keeps the command surface auditable and allowlistable.
 
 ### `job batch`
 Run multiple registered commands in one transactional request.
@@ -114,9 +114,9 @@ The batch executes in a **single main-thread turn** — the Editor UI is frozen 
 The following are rejected with a structured `not_batchable` error:
 
 - **Out of scope:** `build run`, `build.target switch`, every command in the `package` group, `editor.playmode start`/`editor.playmode stop`/`editor.playmode pause`, `script recompile`
-- **Arbitrary code:** `script eval`, `script run`, and nested `job batch`
+- **Nesting:** nested `job batch`
 - **Modal-dialog hazard:** `editor invoke_menu` (menu items can open modal dialogs that wedge an unattended batch)
 - **Cannot make progress:** synchronous `job wait` — the batch holds the main thread for its whole turn, so the editor state a condition watches cannot change; the wait would just burn its timeout inside the batch. Run an async `job wait` before/after the batch instead (`job wait_status`/`job wait_cancel` are quick reads and stay batchable)
 - **Undo-stack wipe:** `scene open`, `scene create`
 - **Async commands** (`test run`, `test list`, and any command returning `Task`): they are completed by `EditorApplication.update` callbacks, which cannot fire while the batch holds the main thread — dispatching one would freeze the Editor permanently
-- **Runtime-only commands** (e.g. `runtime set_time_scale`): they belong to the Player server surface and cannot execute on the editor server
+- **Runtime-only commands** (tagged `runtime`): they belong to a Player server surface and cannot execute on the editor server

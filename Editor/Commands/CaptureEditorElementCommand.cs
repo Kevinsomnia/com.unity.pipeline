@@ -2,7 +2,7 @@
 using System.IO;
 using System.Linq;
 using Unity.Pipeline.Commands;
-using Unity.Pipeline.Runtime.Commands;
+using Unity.Pipeline.Editor.Commands.Capture;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;

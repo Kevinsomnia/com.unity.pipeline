@@ -6,18 +6,14 @@ using UnityEngine;
 namespace Unity.Pipeline.Editor
 {
     /// <summary>
-    /// Project Settings UI for the editor Pipeline server (Project Settings > Pipeline > Editor),
-    /// sibling of the runtime server's page. This is the only editing surface for
+    /// Project Settings UI for the editor Pipeline server (Project Settings > Pipeline > Editor).
+    /// This is the only editing surface for
     /// <see cref="EditorPipelineConfig"/> — the config is never a saved asset, so there is nothing
     /// to click on in the Project window, and nothing of the package's ends up in the user's build.
     /// </summary>
     static class EditorPipelineSettingsProvider
     {
-        /// <summary>
-        /// This page's path in the Project Settings tree. Shared so callers that navigate the user
-        /// here — <see cref="EditorPipelineConfigEditor"/>'s leftover-asset notice — cannot drift
-        /// from where the page is actually registered.
-        /// </summary>
+        /// <summary>This page's path in the Project Settings tree.</summary>
         internal const string SettingsPath = "Project/Pipeline/Editor";
 
         /// <summary>
@@ -74,8 +70,7 @@ namespace Unity.Pipeline.Editor
                     //    Object == overload treats a destroyed native object as null even though the
                     //    C# reference is not.
                     //  - the file's write-time moved since we last loaded/saved it: something else
-                    //    wrote to it directly — a hand edit, a second editor sharing the project, or
-                    //    the leftover-asset notice's copy button.
+                    //    wrote to it directly, such as a hand edit or a second editor sharing the project.
                     if (config == null)
                     {
                         Reload();
@@ -119,7 +114,7 @@ namespace Unity.Pipeline.Editor
                 },
                 keywords = new HashSet<string>(new[]
                 {
-                    "Pipeline", "Editor", "Server", "Port", "Watchdog", "Method Reload", "CLI", "Telemetry",
+                    "Pipeline", "Editor", "Server", "Port", "Watchdog", "CLI",
                     "Run In Background", "Play Mode"
                 })
             };

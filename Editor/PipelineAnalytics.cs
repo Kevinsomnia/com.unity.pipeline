@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json;
 using Unity.Pipeline.Commands;
-using Unity.Pipeline.Telemetry;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Analytics;
@@ -48,13 +46,6 @@ namespace Unity.Pipeline.Editor
         private const string SessionStartTicksKey = "Unity.Pipeline.Analytics.SessionStartTicks";
 
         /// <summary>
-        /// The tag every code-evaluation command carries (script eval, script run). Matching the
-        /// tag rather than a name list covers a new eval command the moment it is tagged, and the
-        /// suite already enforces that shipped commands carry well-formed tags.
-        /// </summary>
-        private const string EvalTag = "scripts/eval";
-
-        /// <summary>
         /// Reported in place of a project-declared command's real name. A command name is text the
         /// project's own authors wrote, so it can name an unannounced feature or an internal system;
         /// none of that belongs in an event leaving the machine. Its tags are withheld for the same
@@ -77,15 +68,6 @@ namespace Unity.Pipeline.Editor
         /// recording; a domain reload turns it off again.
         /// </summary>
         internal static bool IsRecording { get; set; }
-
-        /// <summary>
-        /// Whether evals record what <c>Pipeline_CommandExecuted</c> reports about them: while the
-        /// user's Editor analytics are on, or while recording.
-        /// </summary>
-        internal static bool CollectsEvalDetails() => EditorAnalytics.enabled || IsRecording;
-
-        [InitializeOnLoadMethod]
-        static void CollectEvalDetailsWithAnalytics() => EvalAnalyticsDetails.IsCollecting = CollectsEvalDetails;
 
         /// <summary>
         /// The last events the reporter handed to Unity's analytics while recording, newest last,
@@ -183,8 +165,6 @@ namespace Unity.Pipeline.Editor
 
                 var command = info.Command;
                 var userDefined = IsUserDefinedCommand(command.Package);
-                var isEval = IsEvalCommand(command.Tags);
-                var evalDetails = isEval ? info.EvalDetails : null;
                 Send(CommandExecutedEventName, new CommandExecutedAnalytic(new CommandExecutedData
                 {
                     // Only a command that shipped with the package describes itself; a
@@ -194,17 +174,11 @@ namespace Unity.Pipeline.Editor
                     commandSuccess = info.Success,
                     commandDuration = info.DurationMs,
                     isUserDefinedCommand = userDefined,
-                    isEval = isEval,
-                    isEvalWithExistingCommandAvailable = EvalCoversAnExistingCommand(command, info.Parameters),
                     commandId = info.CommandId,
                     clientSource = info.ClientSource ?? "",
                     clientName = info.ClientName ?? "",
                     caller = info.Caller ?? "",
                     skill = info.Skill ?? "",
-                    failureKind = (isEval ? info.FailureKind : null) ?? "",
-                    unityAPIUsed = ToArray(evalDetails?.UnityApisUsed),
-                    compileErrorCodes = ToArray(evalDetails?.CompileErrorCodes),
-                    exceptionType = evalDetails?.ExceptionType ?? "",
                 }));
             }
             catch (Exception ex)
@@ -264,7 +238,6 @@ namespace Unity.Pipeline.Editor
                 // browser clients refused, port auto-assigned from the range.
                 browserAllowed = server?.AllowSandboxedBrowserClients ?? false,
                 dynamicPortAssignation = server?.PortAutoAssigned ?? true,
-                hotReloadWatcherEnabled = EditorMethodReloadWatcher.IsWatching,
             }));
         }
 
@@ -276,97 +249,6 @@ namespace Unity.Pipeline.Editor
         internal static bool IsUserDefinedCommand(string package)
         {
             return !string.IsNullOrEmpty(package) && !CommandRegistry.IsPackageAssembly(package);
-        }
-
-        /// <summary>
-        /// Whether the snippet this eval ran touches an API that an existing command already covers
-        /// — the "you did not need eval for this" signal.
-        ///
-        /// Same judgement the report_evals command makes, on one invocation instead of the whole log:
-        /// fingerprint the body, look each fingerprint up in the curated
-        /// <see cref="EvalCoverageMap"/>, and count it only if the command it names is actually in the
-        /// live catalog. The map is a hint layer, so a false here means "no mapped-and-present
-        /// command", not "no command could ever cover this".
-        ///
-        /// Answerable only where the body is reachable from the parameters: <c>eval</c> passes it
-        /// inline or names a file to read. <c>run_script</c> runs a project file with a named entry
-        /// point rather than a snippet, and the fingerprinter parses script-kind bodies, so it is not
-        /// fingerprinted and reports false.
-        /// </summary>
-        internal static bool EvalCoversAnExistingCommand(CommandInfo command, IReadOnlyDictionary<string, object> parameters)
-        {
-            if (parameters == null || !IsEvalCommand(command.Tags))
-                return false;
-
-            var code = ReadEvalBody(command.FullName, parameters);
-            if (string.IsNullOrWhiteSpace(code))
-                return false;
-
-            var fingerprints = EvalUsageFingerprinter.Analyze(code).Fingerprints;
-            if (fingerprints == null || fingerprints.Count == 0)
-                return false;
-
-            var available = new HashSet<string>(CommandRegistry.DiscoverCommands().Select(c => c.FullName));
-            foreach (var fingerprint in fingerprints)
-            {
-                if (EvalCoverageMap.Default.TryGetValue(fingerprint, out var mapped) && available.Contains(mapped))
-                    return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// The evaluated body, from the parameters the command was invoked with. Returns null for a
-        /// command whose body is not reachable that way.
-        /// </summary>
-        private static string ReadEvalBody(string commandName, IReadOnlyDictionary<string, object> parameters)
-        {
-            switch (commandName)
-            {
-                case CommandNames.ScriptEval:
-                    var code = parameters.TryGetValue("code", out var value) ? value?.ToString() : null;
-                    return string.IsNullOrEmpty(code) ? ReadEvalFile(parameters) : code;
-
-                default:
-                    return null;
-            }
-        }
-
-        /// <summary>
-        /// The file an eval named in its <c>file</c> parameter, resolved like the command resolves
-        /// it. The command read this file moments ago; re-reading it costs one small read and keeps
-        /// a file eval from reporting a permanent false that would be indistinguishable from a
-        /// genuine "nothing covers this".
-        /// </summary>
-        private static string ReadEvalFile(IReadOnlyDictionary<string, object> parameters)
-        {
-            var file = parameters.TryGetValue("file", out var value) ? value?.ToString() : null;
-            if (string.IsNullOrEmpty(file))
-                return null;
-
-            var path = System.IO.Path.IsPathRooted(file) ? file : System.IO.Path.Combine(Authoring.ProjectPaths.ProjectRoot, file);
-            if (!System.IO.File.Exists(path))
-                return null;
-            try
-            {
-                return System.IO.File.ReadAllText(path);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        internal static bool IsEvalCommand(IReadOnlyList<string> tags)
-        {
-            for (var i = 0; i < tags.Count; i++)
-            {
-                if (tags[i] == EvalTag)
-                    return true;
-            }
-
-            return false;
         }
 
         private static string[] ToArray(IReadOnlyList<string> tags)
@@ -390,8 +272,6 @@ namespace Unity.Pipeline.Editor
             public bool automated;
             public bool browserAllowed;
             public bool dynamicPortAssignation;
-            // Keeps the registered analytics schema's field name from before the method-reload rename.
-            public bool hotReloadWatcherEnabled;
         }
 
         [Serializable]
@@ -402,17 +282,11 @@ namespace Unity.Pipeline.Editor
             public bool commandSuccess;
             public long commandDuration;
             public bool isUserDefinedCommand;
-            public bool isEval;
-            public bool isEvalWithExistingCommandAvailable;
             public long commandId;
             public string clientSource;
             public string clientName;
             public string caller;
             public string skill;
-            public string failureKind;
-            public string[] unityAPIUsed;
-            public string[] compileErrorCodes;
-            public string exceptionType;
         }
 
         [Serializable]

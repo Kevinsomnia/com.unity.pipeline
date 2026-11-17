@@ -20,15 +20,12 @@ namespace Unity.Pipeline.Editor.Commands.Batch
     /// result references, atomic Undo, and dry-run.
     ///
     /// <para>WHY it exists: a "create → add components → wire fields" job is otherwise 10–90 sequential
-    /// calls at ~0.8s each, and <c>eval</c> — the only alternative today — leaves partial state when it
-    /// throws mid-way, which is unacceptable on user-owned scenes. <c>batch</c> collapses the round
-    /// trips AND adds what eval structurally lacks: atomicity/rollback, dry-run validation, and
-    /// cross-step references.</para>
+    /// calls at ~0.8s each. <c>batch</c> collapses the round trips and adds atomicity/rollback, dry-run
+    /// validation, and cross-step references.</para>
     ///
     /// <para>Scope guard (epic AUTHAPI-24 design principle): batch is transactional object CRUD with
     /// references. It deliberately has NO <c>invoke</c>/loop/conditional op types — that path reinvents
-    /// eval inside JSON and collapses the auditability story. Arbitrary logic belongs in
-    /// <c>run_script</c> (code as files on disk), not here.</para>
+    /// eval inside JSON and collapses the auditability story.</para>
     ///
     /// <para>Dispatch reuse: each sub-operation runs through
     /// <see cref="CommandExecutionContext.DispatchOnMainThread"/>, the exact parameter
@@ -85,8 +82,7 @@ namespace Unity.Pipeline.Editor.Commands.Batch
 
         /// <summary>
         /// Commands excluded from batch (structured <c>not_batchable</c> error). These either escape
-        /// the "object CRUD with references" scope (build/platform/package/play-mode/recompile), carry
-        /// arbitrary code that belongs in <c>run_script</c> (<c>eval</c>/<c>run_script</c>),
+        /// the "object CRUD with references" scope (build/platform/package/play-mode/recompile),
         /// can pop modal dialogs that wedge an unattended batch (<c>menu</c>), or would nest a batch
         /// inside a batch.
         /// </summary>
@@ -94,17 +90,13 @@ namespace Unity.Pipeline.Editor.Commands.Batch
         {
             CommandNames.BuildRun, CommandNames.BuildTargetSwitch,
             CommandNames.EditorPlaymodeStart, CommandNames.EditorPlaymodeStop, CommandNames.EditorPlaymodePause,
-            CommandNames.ScriptRecompile, CommandNames.ScriptEval, CommandNames.ScriptRun, CommandNames.EditorInvokeMenu, CommandNames.EditorQuit, CommandNames.JobBatch,
+            CommandNames.ScriptRecompile, CommandNames.EditorInvokeMenu, CommandNames.EditorQuit, CommandNames.JobBatch,
             // A synchronous wait inside a batch cannot make progress: the batch holds the main
             // thread for its whole turn, so the editor state the condition watches cannot change —
             // the wait just burns its full timeout inside the batch. Use an async wait_for before
             // or after the batch instead. (wait_status/wait_cancel are quick reads and stay
             // batchable.)
             CommandNames.JobWait,
-            // Requests a script reload by default (force-domain-reload), on the same grounds as
-            // recompile: the domain reload tears down the batch mid-run. Listed explicitly because
-            // it carries no Player-surface tag, so the runtime-tag guard does not cover it.
-            CommandNames.ScriptMethodreloadCleanup,
             // The Package Manager commands, excluded as a family: they escape the object-CRUD scope,
             // and add/remove/resolve trigger a domain reload that tears the batch down mid-run.
             CommandNames.PackageAdd, CommandNames.PackageList, CommandNames.PackageRemove,
@@ -186,7 +178,6 @@ namespace Unity.Pipeline.Editor.Commands.Batch
             "remaining ops are skipped and a transactional batch rolls back (submit long batches with " +
             "\"job\": true). Excludes " + CommandNames.BuildRun + ", " + CommandNames.BuildTargetSwitch + ", the package commands, " +
             CommandNames.EditorPlaymodeStart + "/stop/pause, " + CommandNames.ScriptRecompile + ", " +
-            CommandNames.ScriptEval + ", " + CommandNames.ScriptRun + ", " +
             CommandNames.EditorInvokeMenu + ", " + CommandNames.SceneOpen + "/" + CommandNames.SceneCreate +
             ", async commands (" + CommandNames.TestRun + "/" + CommandNames.TestList + "), " +
             "runtime-only commands, and nested " + CommandNames.JobBatch + ".",
@@ -559,7 +550,7 @@ namespace Unity.Pipeline.Editor.Commands.Batch
             if (IsExcluded(command.FullName))
                 throw new ArgumentException(
                     $"Command '{name}' is not batchable (not_batchable): commands that build, switch platform, " +
-                    "manage packages, control play mode, recompile, evaluate code, execute Editor menu items " +
+                    "manage packages, control play mode, recompile, execute Editor menu items " +
                     "(which can open modal dialogs and wedge an unattended batch), or nest a batch are excluded.");
 
             if (m_UndoStackWipingCommands.Contains(command.FullName))

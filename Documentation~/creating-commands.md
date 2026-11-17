@@ -73,24 +73,16 @@ Pick the strongest effect any call can have. A command that takes `confirm`, eve
 
 ### Which assembly to reference
 
-`[CliGroupCommand]`, `[CliArg]`, `CommandContext` and `ExitCode` live in `Unity.Pipeline.Attributes`,
-which carries no define constraints. An assembly definition declaring commands needs only that
-reference — not `Unity.Pipeline` — so it compiles in every build, including a non-development Player
-where the pipeline assemblies are absent and the commands are simply inert. Scripts that are not in
-an assembly definition need no reference at all.
-
-Referencing `Unity.Pipeline` is still required for the rest of the command API — response models,
-`IStructuredCommandInput` and `CommandRegistry` — and that assembly only compiles for the editor and
-for the builds selected in Project Settings → Pipeline → Runtime. A runtime command that uses them
-therefore only compiles in those builds: put it in an editor-only assembly, or guard it with the
-same defines.
+The whole command API lives in `Unity.Pipeline.Editor`, an editor-only assembly: `[CliGroupCommand]`,
+`[CliArg]`, `CommandContext`, `ExitCode`, response models, `IStructuredCommandInput` and
+`CommandRegistry`. An assembly definition declaring commands references it and must be editor-only
+too. Scripts that are not in an assembly definition must sit in an `Editor` folder.
 
 ### Shipping commands from another package
 
 Your package can ship commands without depending on this one. Put them in an assembly definition that
 compiles only when this package is installed: a `versionDefines` entry on `com.unity.pipeline` sets a
-symbol that the assembly's `defineConstraints` require. Make it an editor assembly, or a runtime one if
-the commands should also run in a development Player.
+symbol that the assembly's `defineConstraints` require. Make it an editor assembly.
 
 Set the expression to the earliest version the commands support, written exactly as published. A
 prerelease sorts below its release, so `0.9.0` excludes `0.9.0-exp.1`.
@@ -195,7 +187,7 @@ The package's own commands use these groups. A user command may use any of them 
 | `capture` | Screenshots and view/element capture | — |
 | `component` | Components on GameObjects, serialized fields | — |
 | `console` | Console log reads, writes and counters | — |
-| `diagnostics` | Project audit, performance stats, eval usage report | — |
+| `diagnostics` | Project audit and performance stats | — |
 | `editor` | Editor application control, menus, search, saving | `playmode` |
 | `gameobject` | Scene GameObject manipulation and selection | — |
 | `job` | Transactional batches and server-side waits | — |
@@ -206,10 +198,9 @@ The package's own commands use these groups. A user command may use any of them 
 | `package` | UPM package management | — |
 | `pipeline` | The server's own state: command progress and the command list | — |
 | `prefab` | Prefab workflows | — |
-| `runtime` | Player-side application control and input simulation | — |
 | `scene` | Scene lifecycle, hierarchy and build list | — |
-| `script` | C# source workflows: create, compile, eval, run | `methodreload` |
-| `settings` | Project settings | `audio`, `graphics`, `input`, `physics`, `player`, `quality`, `runtime_pipeline`, `tags_layers`, `time` |
+| `script` | C# source workflows: create, compile | — |
+| `settings` | Project settings | `audio`, `graphics`, `input`, `physics`, `player`, `quality`, `tags_layers`, `time` |
 | `test` | Test runner | — |
 
 The package's own test fixtures use a `fixture` group. Commands declared by the test assemblies are hidden from `/api/commands` unless the request passes `include_tests=true`; they stay executable.
@@ -234,13 +225,13 @@ Groups say where a command lives; tags are for browsing across groups and do not
 | `materials` | Materials | `shaders` |
 | `navigation` | Selection and search | — |
 | `networking` | Multiplayer and network state, from networking packages | `netcode` |
-| `observability` | Logs and diagnostics | `audit`, `console`, `eval_usage`, `performance` |
+| `observability` | Logs and diagnostics | `audit`, `console`, `performance` |
 | `packages` | UPM package management | — |
 | `prefabs` | Prefab workflows | — |
-| `runtime` | Commands that target a running Player | `application`, `input` |
+| `runtime` | Commands that target a running Player | — |
 | `scenes` | Scene lifecycle and hierarchy | — |
-| `scripts` | C# source workflows | `compile`, `eval`, `methodreload` |
-| `settings` | Project settings | `audio`, `graphics`, `input`, `physics`, `player`, `quality`, `runtime_pipeline`, `tags_layers`, `time` |
+| `scripts` | C# source workflows | `compile` |
+| `settings` | Project settings | `audio`, `graphics`, `input`, `physics`, `player`, `quality`, `tags_layers`, `time` |
 | `tests` | Test runner | — |
 | `ui` | UI element workflows | — |
 | `wait` | Server-side condition waiting | — |
@@ -558,8 +549,7 @@ The boundaries of the lean contract, worth knowing:
   fails a poll for a failed run and still carries the run's counts and results, so a client must
   not discard `result` on failure.
 - **The metadata gating applies to the whole graph.** A command whose result is itself a response
-  model (e.g. `script eval` returns an `EvalResponse` nested under `result`) has its nested
-  `executedAt`/`executionTimeMs` stripped in lean mode too — and restored by verbose along with
+  model has its nested `executedAt`/`executionTimeMs` stripped in lean mode too — and restored by verbose along with
   everything else.
 
 Two independent request flags adjust the shape:
@@ -623,7 +613,7 @@ The tag does **not** hide a command. Every command is listed on every server, an
 Commands are discovered by `CommandRegistry`, which scans for `[CliGroupCommand]`-tagged methods through a pluggable `ICommandDiscovery`:
 
 - In the **Editor**, `TypeCacheCommandDiscovery` provides fast `TypeCache`-based discovery.
-- In a **Player**, the registry falls back to reflection over loaded assemblies.
+- Where no discovery is set, such as an asset import worker, the registry falls back to reflection over loaded assemblies.
 
 Results are cached until the next domain reload. **A newly added command becomes available after the next recompile** — no registration call is needed; just declare it and recompile.
 
@@ -725,5 +715,5 @@ Renaming a method renames its command, so treat it as a breaking change: add a c
 
 ## See also
 
-- [Command reference](commands/runtime.md)
+- [Command reference](command-reference.md)
 - [Connectivity](connectivity.md) — how clients reach the server and authenticate.

@@ -2,7 +2,7 @@
 
 [![Unity Version](https://img.shields.io/badge/Unity-6.0%2B-blue.svg)](https://unity3d.com/unity/whats-new/2023.3.0)
 
-Transform Unity Editor into a programmable automation element for CI/CD pipelines and development workflows. The package exposes a running Unity Editor (or development Player) over a local HTTP API so external tools, scripts, or agents can execute commands remotely.
+Transform Unity Editor into a programmable automation element for CI/CD pipelines and development workflows. The package exposes a running Unity Editor over a local HTTP API so external tools, scripts, or agents can execute commands remotely. It is editor-only and never ships in a player build.
 
 ## Install the Unity CLI
 
@@ -52,37 +52,9 @@ Commands are organized in groups. Run one with `unity command <group> <name>`, f
 
 Click [here](Documentation~/connectivity.md) for more details on Connectivity troubleshooting.
 
-## Connect to a running Player (Runtime)
-
-To target a running development Player instead of the Editor, use `--runtime` (by process name) or `--runtime-path` (by the location of the runtime port file). These options go **after** `command` and **before** the group.
-
-```bash
-# By Player process/executable name
-unity command --runtime MyGame.exe runtime status
-
-# By the path where the runtime port file is located
-unity command --runtime-path <path> runtime status
-```
-
-`--runtime-path` points to where the `.unity-pipeline-runtime-port` file lives:
-
-- **Windows** — the port file sits next to the Player executable:
-
-  ```bash
-  unity command --runtime-path "C:\Builds\MyGame" runtime status
-  ```
-
-- **macOS** — pass the path to the `.app` bundle:
-
-  ```bash
-  unity command --runtime-path "/Users/me/Builds/MyGame.app" runtime status
-  ```
-
-Click [here](Documentation~/connectivity.md) for more details on Connectivity troubleshooting.
-
 ## Documentation
 
-For the full command reference, connectivity details, runtime setup, and method-reload guides, see the [Pipeline documentation](Documentation~/index.md).
+For the full command reference and connectivity details, see the [Pipeline documentation](Documentation~/index.md).
 
 ## License
 

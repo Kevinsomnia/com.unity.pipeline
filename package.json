@@ -1,27 +1,23 @@
 {
   "name": "com.unity.pipeline",
   "displayName": "Unity Pipeline",
+  "author": "Kevinsomnia",
   "version": "1.0.1",
   "unity": "6000.0",
   "category": "Pipeline",
-  "description": "This package allows application (cli, agent or other) to connect to the editor or a running game and execute commands (build, run_tests, play/pause, methodreload)",
+  "description": "This package allows application (cli, agent or other) to connect to the editor and execute commands (build, run_tests, play/pause, create_scene)",
   "keywords": [
     "pipeline",
     "connected",
-    "authoring",
-    "methodreload"
+    "authoring"
   ],
   "dependencies": {
     "com.unity.test-framework": "1.1.33",
     "com.unity.modules.jsonserialize": "1.0.0",
     "com.unity.nuget.newtonsoft-json": "3.0.2",
-    "com.unity.nuget.mono-cecil": "1.11.6",
     "com.unity.modules.uielements": "1.0.0",
     "com.unity.modules.screencapture": "1.0.0"
   },
   "documentationUrl": "https://docs.unity3d.com/Packages/com.unity.pipeline@1.0/manual/index.html",
-  "_upm": {
-    "changelog": "### Fixed\n\n- [UUM-161354] When using the set_auto_tick command, we ensure to trigger delayCall at the same rate a unity in the foreground would do."
-  },
   "_fingerprint": "c0af79690db1fdbc7076658c338a320f40a3b41d"
 }
