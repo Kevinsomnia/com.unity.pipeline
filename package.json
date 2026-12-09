@@ -1,7 +1,7 @@
 {
   "name": "com.unity.pipeline",
   "displayName": "Unity Pipeline",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "unity": "6000.0",
   "category": "Pipeline",
   "description": "This package allows application (cli, agent or other) to connect to the editor or a running game and execute commands (build, run_tests, play/pause, methodreload)",
@@ -23,13 +23,13 @@
     "com.unity.pipeline.tests": "0.0.0"
   },
   "repository": {
-    "revision": "ce87150fe76742893213dac8aa3fac1a3fadf577",
+    "revision": "512189c9769c868ce266139406f42112088a2673",
     "type": "git",
     "url": "https://github.cds.internal.unity3d.com/unity/com.unity.pipeline.git"
   },
   "documentationUrl": "https://docs.unity3d.com/Packages/com.unity.pipeline@1.0/manual/index.html",
   "_upm": {
-    "changelog": "### Changed\n\n- First stable release. The package is no longer in pre-release.\n- `script eval` returns the eval's value as the result, such as `\"pong\"` for `return \"pong\";`, instead of an object with `output`, `diagnostics`, `success` and `result`. This holds for `--result-only`, `--format json`, piped output, `unity job wait` on a detached eval, and `unity run --command \"script eval\" --json`. Detect a failed eval by its exit code, 6, not by a `success` field."
+    "changelog": "### Fixed\n\n- [UUM-161354] When using the set_auto_tick command, we ensure to trigger delayCall at the same rate a unity in the foreground would do."
   },
-  "_fingerprint": "178b93997022dac70383e98be82e92f4cd42de6b"
+  "_fingerprint": "c0af79690db1fdbc7076658c338a320f40a3b41d"
 }
